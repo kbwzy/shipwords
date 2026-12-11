@@ -342,6 +342,9 @@ test('check-public: flags real-looking emails, IDs and live keys, accepts placeh
     'me@qq.com G-ABCDEFGH12 12345678-1234-1234-1234-123456789abc sk_live_abc 0123456789abcdef0123456789abcdef',
   );
   assert.equal(bad.length, 5);
+  // An IndexNow key file is public by design; the same value anywhere else is still a finding.
+  assert.deepEqual(scanPublic('sites/x/public/0123456789abcdef0123456789abcdef.txt', '0123456789abcdef0123456789abcdef'), []);
+  assert.equal(scanPublic('sites/x/public/0123456789abcdef0123456789abcdef.txt', 'ffffffffffffffffffffffffffffffff').length, 1);
   assert.match(bad[0], /wrangler.jsonc:1: email/);
   assert.deepEqual(scanPublic('apps/www/public/analytics.js', 'G-PJDL19FZTG'), []);
   assert.equal(isScanned('packages/core/test/auth.test.ts'), false);

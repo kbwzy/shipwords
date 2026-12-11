@@ -40,7 +40,15 @@ const RULES = [
     ok: (m) => m[0].startsWith('00000000-'),
   },
   { name: 'live payment key', pattern: /\b(?:sk|rk|pk)_live_[A-Za-z0-9]+|\bwhsec_[A-Za-z0-9]{20,}/g },
-  { name: '32-hex ID (Cloudflare account or verification token)', pattern: /\b[0-9a-f]{32}\b/g },
+  {
+    name: '32-hex ID (Cloudflare account or verification token)',
+    pattern: /\b[0-9a-f]{32}\b/g,
+    // An IndexNow key file is public by design: it is served at the site root and must match its own filename.
+    ok: (m, rel) => {
+      const file = /^sites\/[^/]+\/public\/([0-9a-f]{32})\.txt$/.exec(rel);
+      return Boolean(file && file[1] === m[0]);
+    },
+  },
 ];
 
 /** Problems in one file's text, as "path:line: what". */
