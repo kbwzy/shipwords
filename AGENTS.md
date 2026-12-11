@@ -66,3 +66,7 @@ pnpm check:public                          # always in CI: no private-looking va
 - Each site's profile lives in `sites/<site>/README.md`. Generate the site list with `pnpm list-sites`; do not keep a separate ledger.
 - No progress logs; the commit message is the record.
 - `README.md` and `README.zh-CN.md` say the same thing; change both together.
+
+## Reflection Inbox
+
+- A shared image library can be rendered independently by the homepage, index, category pages, and selectors. Verify responsive candidates in each rendered entry point; thumbnail coverage in one component does not establish coverage elsewhere.
