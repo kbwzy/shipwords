@@ -338,14 +338,26 @@ test('check-public: flags real-looking emails, IDs and live keys, accepts placeh
   ].join('\n');
   assert.deepEqual(scanPublic('a.md', ok), []);
   const bad = scanPublic(
-    'sites/x/wrangler.jsonc',
+    'sites/x/src/app.ts',
     'me@qq.com G-ABCDEFGH12 12345678-1234-1234-1234-123456789abc sk_live_abc 0123456789abcdef0123456789abcdef',
   );
   assert.equal(bad.length, 5);
   // An IndexNow key file is public by design; the same value anywhere else is still a finding.
   assert.deepEqual(scanPublic('sites/x/public/0123456789abcdef0123456789abcdef.txt', '0123456789abcdef0123456789abcdef'), []);
   assert.equal(scanPublic('sites/x/public/0123456789abcdef0123456789abcdef.txt', 'ffffffffffffffffffffffffffffffff').length, 1);
-  assert.match(bad[0], /wrangler.jsonc:1: email/);
+  // A site's own role mailbox is public; a personal provider stays a finding even behind a role prefix.
+  assert.deepEqual(scanPublic('sites/x/src/site/legal.tsx', 'support@acme-corp.com'), []);
+  assert.equal(scanPublic('sites/x/src/site/legal.tsx', 'hello@gmail.com').length, 1);
+  assert.equal(scanPublic('sites/x/src/site/legal.tsx', 'someone@qq.com').length, 1);
+  // A site's own measurement ID lives in its config; the same value in code is still a finding.
+  assert.deepEqual(scanPublic('sites/x/site.config.ts', 'G-ABCDEFGH12'), []);
+  assert.equal(scanPublic('sites/x/src/app.ts', 'G-ABCDEFGH12').length, 1);
+  // Wrangler config cannot template resource IDs; the same shapes outside it are still findings.
+  const deployIds = '12345678-1234-1234-1234-123456789abc 0123456789abcdef0123456789abcdef';
+  assert.deepEqual(scanPublic('sites/x/wrangler.jsonc', deployIds), []);
+  assert.deepEqual(scanPublic('sites/x/wrangler.staging.jsonc', deployIds), []);
+  assert.equal(scanPublic('sites/x/src/app.ts', deployIds).length, 2);
+  assert.match(bad[0], /app\.ts:1: email/);
   assert.deepEqual(scanPublic('apps/www/public/analytics.js', 'G-PJDL19FZTG'), []);
   assert.equal(isScanned('packages/core/test/auth.test.ts'), false);
   assert.equal(isScanned('sites/x/migrations/meta/0_snapshot.json'), false);

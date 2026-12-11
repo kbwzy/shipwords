@@ -19,6 +19,12 @@ const SKIP = [
   /migrations\/meta\//,
 ];
 const PLACEHOLDER_HOST = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|users\.noreply\.github\.com)$/;
+// A site's own contact mailbox (support@, noreply@…) is public by nature; private mailboxes are not.
+const ROLE_MAILBOX = /^(support|hello|contact|noreply|no-reply|sales|privacy|billing|admin|security)@/i;
+const PERSONAL_MAIL_HOST =
+  /(^|\.)(gmail\.com|googlemail\.com|yahoo\.com|outlook\.com|hotmail\.com|live\.com|icloud\.com|me\.com|qq\.com|163\.com|126\.com|sina\.com|sohu\.com|foxmail\.com|proton\.me|protonmail\.com|aol\.com|gmx\.(?:com|net))$/i;
+// Wrangler config has to carry the real account, D1 and bucket IDs; they cannot be templated or interpolated.
+const DEPLOY_CONFIG = /(^|\/)wrangler(\.staging)?\.jsonc$/;
 
 /** Each rule: a global pattern and an optional ok(match, relPath) that accepts known-public matches. */
 const RULES = [
@@ -26,18 +32,21 @@ const RULES = [
   {
     name: 'email address',
     pattern: /\b[\w.+-]+@([\w-]+(?:\.[\w-]+)*\.[a-z]{2,})\b/gi,
-    ok: (m) => PLACEHOLDER_HOST.test(m[1].toLowerCase()),
+    ok: (m) =>
+      PLACEHOLDER_HOST.test(m[1].toLowerCase()) ||
+      (ROLE_MAILBOX.test(m[0]) && !PERSONAL_MAIL_HOST.test(m[1].toLowerCase())),
   },
   {
     name: 'GA4 measurement ID',
     pattern: /\bG-[A-Z0-9]{8,12}\b/g,
     // The project website's own tag is public by nature.
-    ok: (_, rel) => rel === 'apps/www/public/analytics.js',
+    // The project website's own tag, and any site's own tag in its config, are public by nature.
+    ok: (_, rel) => rel === 'apps/www/public/analytics.js' || /(^|\/)site\.config\.(ts|js)$/.test(rel),
   },
   {
     name: 'UUID (D1 database, account or deployment ID)',
     pattern: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g,
-    ok: (m) => m[0].startsWith('00000000-'),
+    ok: (m, rel) => m[0].startsWith('00000000-') || DEPLOY_CONFIG.test(rel),
   },
   { name: 'live payment key', pattern: /\b(?:sk|rk|pk)_live_[A-Za-z0-9]+|\bwhsec_[A-Za-z0-9]{20,}/g },
   {
@@ -46,7 +55,7 @@ const RULES = [
     // An IndexNow key file is public by design: it is served at the site root and must match its own filename.
     ok: (m, rel) => {
       const file = /^sites\/[^/]+\/public\/([0-9a-f]{32})\.txt$/.exec(rel);
-      return Boolean(file && file[1] === m[0]);
+      return Boolean(file && file[1] === m[0]) || DEPLOY_CONFIG.test(rel);
     },
   },
 ];
