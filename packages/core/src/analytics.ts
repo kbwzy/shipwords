@@ -5,15 +5,20 @@ import type { SiteConfig } from './site';
 
 export const RYBBIT_PATH = '/stats';
 
+export type AnalyticsScriptOptions = { stripBillingReturnQuery?: boolean };
+
 /** Returns scripts for TanStack Router head(); sites skip this in local dev themselves. */
-export function analyticsScripts(site: SiteConfig) {
+export function analyticsScripts(site: SiteConfig, options: AnalyticsScriptOptions = {}) {
   const scripts: Record<string, unknown>[] = [];
   const ga4 = site.analytics?.ga4;
   if (ga4) {
+    const config = options.stripBillingReturnQuery
+      ? `,'${ga4}',{page_location:window.location.pathname === '/billing/return' ? window.location.origin + window.location.pathname : window.location.href}`
+      : `,'${ga4}'`;
     scripts.push(
       { src: `https://www.googletagmanager.com/gtag/js?id=${ga4}`, async: true },
       {
-        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga4}');`,
+        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config'${config});`,
       },
     );
   }
