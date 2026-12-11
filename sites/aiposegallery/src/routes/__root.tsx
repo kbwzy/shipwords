@@ -21,7 +21,7 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' },
     ],
-    scripts: import.meta.env.DEV ? [] : analyticsScripts(site),
+    scripts: import.meta.env.DEV ? [] : analyticsScripts(site, { stripBillingReturnQuery: true }),
   }),
   shellComponent: Document,
   component: Layout,
@@ -52,7 +52,7 @@ function Layout() {
           <Link to="/poses">Explore poses</Link>
           <a href="/#how-it-works">How to use</a>
           <Link to="/pricing" className="nav-plans">Pricing</Link>
-          <a className="nav-button" href="/#create">Explore the studio <Icon name="arrow" className="icon" /></a>
+          <Link className="nav-button" to="/pose-generator" hash="create">Explore the studio <Icon name="arrow" className="icon" /></Link>
           {user ? (
             <AccountLink className="avatar" title={user.email}>
               {user.image ? (
@@ -79,6 +79,7 @@ function Layout() {
       <footer className="site-footer">
         <div><span className="footer-brand"><Icon name="mark" className="footer-mark" /> posegallery</span><p>A little more reference, a little less guesswork.</p></div>
         <div className="footer-links">
+          <Link to="/poses">Pose library</Link><Link to="/pose-generator">Pose generator</Link>
           <Link to="/pricing">Pricing</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/partners">Partners</Link>
           <Link to="/acceptable-use">Acceptable use</Link><Link to="/refunds">Refunds</Link><Link to="/dmca">DMCA</Link>
           <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>

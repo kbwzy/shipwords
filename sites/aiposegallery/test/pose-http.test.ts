@@ -169,3 +169,36 @@ it('lists paid pose results for the signed-in user and lets them open results wi
   const listedAfter=await (await handlePoseHttp(new Request(`${origin}/api/pose/jobs`,{headers:{'x-test-user':userId}}),deps)).json() as {jobs:Array<{id:string;resultUrl?:string}>};
   expect(listedAfter.jobs[0]).toMatchObject({id,resultUrl:`/api/pose/jobs/${id}/result`});
 });
+
+it.each([
+  ['multi_person_prompt_blocked', 'This request was blocked before generation. Use one person per image, then make a new request. It is a new billed request.'],
+  ['prompt_blocked', 'This request was blocked before generation. Adjust the prompt or image, then make a new request. It is a new billed request.'],
+  ['prompt_review_required', 'This request needs review before generation. Adjust the prompt or image, or contact support. It was not sent to the image model.'],
+  ['prompt_screening_unavailable', 'The safety check was unavailable, so this request was not sent to the image model. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.'],
+  ['quote_unavailable_or_over_budget', 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.'],
+  ['quote_expired_or_invalid', 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.'],
+  ['workflow_pre_submit_failed', 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.'],
+  ['upstream_content_rejected', 'The image model rejected this request after submission. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.'],
+  ['upstream_failed', 'The image model failed after this request was submitted. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.'],
+  ['upstream_cancelled', 'The image model cancelled this request after submission. This attempt may use a credit or one guest trial request. Check the task first; another generation will be billed separately.'],
+  ['submit_outcome_unknown', 'The request was submitted, but its outcome is uncertain. Do not start another generation yet. Check the task later; a new generation will be billed separately.'],
+  [null, 'Generation failed after submission or its outcome is uncertain. This attempt may use a credit. Check the task before starting a new billed generation.'],
+])('shows a safe message for %s in job details and history', async (errorCode, error) => {
+  const origin = 'https://aiposegallery.example';
+  const id = crypto.randomUUID();
+  const userId = `user_${id}`;
+  const createdAt = Date.now();
+  const deps = {
+    db: env.DB, bucket: env.TEST_MEDIA as R2Bucket, origin, cookieSecret: 'z'.repeat(48),
+    workflow: { async create() {}, async get(): Promise<never> { throw new Error('unexpected workflow lookup'); } },
+    authUser: async () => ({ id: userId }),
+  };
+  await deps.db.prepare(`INSERT INTO pose_requests (id, owner_id, user_id, request_key, input_digest, day, status, created_at, error_code)
+    VALUES (?, ?, ?, ?, ?, ?, 'failed', ?, ?)`)
+    .bind(id, `guest_${id}`, userId, `request_${id}`, 'digest', '2026-12-09', createdAt, errorCode).run();
+
+  const details = await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}`), deps);
+  expect(await details.json()).toEqual({ id, status: 'failed', error });
+  const history = await handlePoseHttp(new Request(`${origin}/api/pose/jobs`), deps);
+  expect(await history.json()).toEqual({ jobs: [{ id, status: 'failed', createdAt, error }] });
+});

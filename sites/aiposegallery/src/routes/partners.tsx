@@ -39,6 +39,14 @@ function PartnersPage() {
             height={44}
           />
         </a>
+        <a href="https://falcoscan.com/tools/ai-pose-gallery" target="_blank" rel="noopener">
+          <img
+            src="https://falcoscan.com/badges/falcoscan-listed-light.svg"
+            alt="Listed on FalcoScan"
+            width={200}
+            height={54}
+          />
+        </a>
       </div>
     </article>
   );

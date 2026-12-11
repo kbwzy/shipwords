@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useCheckout } from '@shipwords/core/react/account';
 import type { Product } from '@shipwords/core/site';
 import { authClient } from '~/lib/auth';
+import { trackCheckoutStart } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
@@ -20,7 +21,10 @@ function describe(product: Product) {
 }
 
 /** Three one-time credit packs with an 18+ gate; signed-out users sign in first. */
-export function LandingPlans({ page = false }: { page?: boolean }) {
+export function LandingPlans({ page = false, source = page ? 'pricing_page' : 'pricing_section' }: {
+  page?: boolean;
+  source?: 'pricing_page' | 'pricing_section';
+}) {
   const Heading = page ? 'h1' : 'h2';
   const [adult, setAdult] = useState(false);
   const root = getRouteApi('__root__');
@@ -30,7 +34,8 @@ export function LandingPlans({ page = false }: { page?: boolean }) {
 
   function buy(productId: string) {
     const start = () => {
-      track('checkout_start', { product: productId, source: page ? 'pricing_page' : 'pricing_section' });
+      trackCheckoutStart(source);
+      track('checkout_start', { product: productId, source });
       void checkout(productId, RESUME_PATH);
     };
     if (session.data) start();
@@ -63,13 +68,13 @@ export function LandingPlans({ page = false }: { page?: boolean }) {
         ))}
       </div>
       <div className="landing-plans__details">
-        <p>Generation requires an adult user and permission to use any uploaded images. Purchases open a secure Waffo checkout in a new tab.</p>
+        <p>Generation requires an adult user and permission to use any uploaded images. Purchases continue to Waffo’s hosted checkout.</p>
         <label className="landing-plans__age">
           <input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} />
           I am 18 or older, and everyone pictured is an adult.
         </label>
         <p>{m.common_pay_fine()} <Link to="/refunds" target="_blank" rel="noopener">{m.common_pay_refund_policy()}</Link></p>
-        <Link to="/" hash="create">Try image generation first →</Link>
+        <Link to="/pose-generator" hash="create">Try image generation first →</Link>
         {!page && <Link to="/pricing">View pricing page →</Link>}
       </div>
       {error && <p className="landing-plans__error" role="alert">{error}</p>}

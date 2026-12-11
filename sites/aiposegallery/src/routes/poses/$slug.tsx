@@ -1,12 +1,18 @@
 import { pageHead } from '@shipwords/core/seo';
-import { createFileRoute, Link, notFound } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router';
 import site from '../../../site.config';
 import { Icon } from '~/site/icons';
 import { PoseFigure } from '~/site/pose-figure';
+import { reviewedPoseViewDescription } from '~/site/pose-view-descriptions';
+import { PosePrimaryFigure } from '~/site/pose-primary';
 import { PoseDownload } from '~/site/pose-detail-actions';
+import { maleLibraryPoses } from '~/site/male-pose-references';
+import { upperBodyLibraryPoses } from '~/site/upper-body-originals';
+import { ROUTE_POSES, ROUTE_POSE_BY_SLUG, ROUTE_POSE_REDIRECTS, ROUTE_CATEGORIES } from '~/site/pose-route-metadata';
+import { trackPoseEvent } from '../../lib/pose-analytics';
 import {
-  POSES,
   POSE_BY_ID,
+  POSE_BY_SLUG,
   POSE_CATEGORY_BY_SLUG,
   poseViewAlt,
   poseViewImage,
@@ -16,26 +22,37 @@ import {
   type PoseCategoryEntry,
 } from '~/site/pose-library';
 
+const ALTERNATE_SIZES = '(max-width: 600px) 50vw, (max-width: 900px) 280px, (max-width: 1440px) 25vw, 320px';
+const RELATED_SIZES = '(max-width: 480px) calc(100vw - 48px), (max-width: 900px) 45vw, 300px';
+const relatedExtras: Record<string, { pose: (typeof maleLibraryPoses)[number] | (typeof upperBodyLibraryPoses)[number]; href: string; label: string }[]> = {
+  'standing-arms-crossed': [
+    { pose: maleLibraryPoses.find((item) => item.id === 'male-arms-crossed')!, href: '/male-pose-reference#arms-crossed', label: 'Male standing reference' },
+    { pose: upperBodyLibraryPoses.find((item) => item.id === 'upper-study-folded-arms')!, href: '/poses/category/upper-body#upper-study-folded-arms', label: 'Upper-body reference' },
+  ],
+  'look-over-shoulder': [
+    { pose: upperBodyLibraryPoses.find((item) => item.id === 'upper-study-hand-on-shoulder')!, href: '/poses/category/upper-body#upper-study-hand-on-shoulder', label: 'Different gesture · Hand on shoulder' },
+  ],
+  'upper-1': [
+    { pose: upperBodyLibraryPoses.find((item) => item.id === 'upper-study-chin-on-fist')!, href: '/poses/category/upper-body#upper-study-chin-on-fist', label: 'Seated upper-body reference' },
+  ],
+};
+
 /** Category slug a pose is filed under, so links, breadcrumbs and the sitemap all agree. */
-export function categoryOf(pose: Pose): PoseCategoryEntry {
+function categoryOf(pose: Pose): PoseCategoryEntry {
   const match = [...POSE_CATEGORY_BY_SLUG.values()].find((entry) => entry.category === pose.category);
   if (!match) throw new Error(`No category entry for ${pose.category}`);
   return match;
 }
 
-export function posePath(pose: Pose): string {
-  return `/poses/${pose.slug}`;
-}
-
-export function categoryPath(entry: PoseCategoryEntry): string {
-  return `/poses/category/${entry.slug}`;
-}
-
 export const Route = createFileRoute('/poses/$slug')({
-  loader: ({ params }) => { if (!POSE_BY_ID.has(params.slug)) throw notFound(); },
+  loader: ({ params }) => {
+    const dest = ROUTE_POSE_REDIRECTS[params.slug];
+    if (dest) throw redirect({ to: '/poses/$slug', params: { slug: dest } });
+    if (!ROUTE_POSE_BY_SLUG.has(params.slug)) throw notFound();
+  },
   notFoundComponent: () => <PoseNotFound slug="" />,
   head: ({ params }) => {
-    const pose = POSE_BY_ID.get(params.slug);
+    const pose = ROUTE_POSE_BY_SLUG.get(params.slug);
     if (!pose) {
       return pageHead(site, {
         title: 'Pose not found | AI Pose Gallery',
@@ -44,17 +61,18 @@ export const Route = createFileRoute('/poses/$slug')({
         noindex: true,
       });
     }
-    const category = categoryOf(pose);
-    const position = POSES.findIndex((entry) => entry.id === pose.id) + 1;
+    const category = ROUTE_CATEGORIES.find((entry) => entry.category === pose.category)!;
+    const position = ROUTE_POSES.findIndex((entry) => entry.id === pose.id) + 1;
+    const path = `/poses/${pose.slug}`;
     return pageHead(site, {
       title: pose.title,
       description: pose.summary,
-      path: posePath(pose),
+      path,
       image: `${site.url}${pose.source}`,
       jsonLd: [
         {
           '@type': 'ImageObject',
-          '@id': `${site.url}${posePath(pose)}#reference`,
+          '@id': `${site.url}${path}#reference`,
           name: pose.name,
           description: pose.summary,
           contentUrl: `${site.url}${pose.source}`,
@@ -72,8 +90,8 @@ export const Route = createFileRoute('/poses/$slug')({
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: site.url },
             { '@type': 'ListItem', position: 2, name: 'Pose references', item: `${site.url}/poses` },
-            { '@type': 'ListItem', position: 3, name: category.title, item: `${site.url}${categoryPath(category)}` },
-            { '@type': 'ListItem', position: 4, name: pose.name, item: `${site.url}${posePath(pose)}` },
+            { '@type': 'ListItem', position: 3, name: category.title, item: `${site.url}/poses/category/${category.slug}` },
+            { '@type': 'ListItem', position: 4, name: pose.name, item: `${site.url}${path}` },
           ],
         },
       ],
@@ -84,7 +102,7 @@ export const Route = createFileRoute('/poses/$slug')({
 
 function PosePage() {
   const { slug } = Route.useParams();
-  const pose = POSE_BY_ID.get(slug);
+  const pose = POSE_BY_SLUG.get(slug);
   if (!pose) return <PoseNotFound slug={slug} />;
 
   const category = categoryOf(pose);
@@ -107,23 +125,25 @@ function PosePage() {
 
       <div className="lib-pose-layout">
         <div className="lib-pose-figures">
-          <figure className="lib-pose-stage">
-            <div className="lib-pose-stage-frame">
-              <PoseFigure pose={{ ...pose, source: poseViewImage(pose.id, 'hero') }} />
-            </div>
-            <figcaption>
-              {poseViewAlt(pose, 'hero')}
-              <span>{pose.category} · Reference {String(POSES.findIndex((entry) => entry.id === pose.id) + 1).padStart(2, '0')} of {POSES.length}</span>
+          <PosePrimaryFigure key={pose.id} pose={pose}>
               <PoseDownload poseId={pose.id} view="hero" />
-            </figcaption>
-          </figure>
+              <Link className="lib-pose-download" to="/gesture-drawing" search={{ set: 'selected', pose: pose.id }} hash="practice">Practise this pose with a timer</Link>
+              <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this pose in the AI generator</Link>
+          </PosePrimaryFigure>
+          <p className="lib-pose-alternate-note">The alternate studies below are AI-generated images. The person and pose can differ; they are not guaranteed views of the same figure.</p>
           <div className="lib-pose-views">
             {(['side', 'back'] as const).map((view) => (
               <figure className="lib-pose-view" key={view}>
                 <div className="lib-pose-view-frame">
-                  <PoseFigure pose={{ ...pose, source: poseViewImage(pose.id, view) }} alt={poseViewAlt(pose, view)} src2x={poseViewImage2x(pose.id, view)} />
+                  <PoseFigure pose={{ ...pose, source: poseViewImage(pose.id, view) }} alt={poseViewAlt(pose, view)} src2x={poseViewImage2x(pose.id, view)} sizes={ALTERNATE_SIZES} thumbnail />
                 </div>
-                <figcaption>{view === 'side' ? 'Alternate study 1' : 'Alternate study 2'} <PoseDownload poseId={pose.id} view={view} /></figcaption>
+                <figcaption>
+                  {view === 'side' ? 'Alternate study 1' : 'Alternate study 2'}
+                  {reviewedPoseViewDescription(pose.id, view) && <span className="lib-pose-view-description" aria-hidden="true">{poseViewAlt(pose, view)}</span>}
+                  <PoseDownload poseId={pose.id} view={view} />
+                  <Link className="lib-pose-download" to="/gesture-drawing" search={{ set: 'selected', pose: pose.id, view }} hash="practice">Practise this study with a timer</Link>
+                  <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id, view }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this study in the AI generator</Link>
+                </figcaption>
               </figure>
             ))}
           </div>
@@ -150,7 +170,7 @@ function PosePage() {
 
         <section className="lib-panel">
           <h2>Pose prompt</h2>
-          <p className="lib-panel-lead">The description used to generate this study. Copy it into your own workflow, or hand it to the studio with your photo.</p>
+          <p className="lib-panel-lead">A starting description for this pose. Copy it into your workflow, or use the pose in the studio with your photo. Generated results may vary.</p>
           <p className="lib-prompt">{pose.prompt}</p>
           {pose.promptNotes.length > 0 && (
             <>
@@ -168,7 +188,7 @@ function PosePage() {
           <p>Take this study to the studio and generate a new image in the same pose, or browse the rest of the {category.category.toLowerCase()} studies first.</p>
         </div>
         <div className="lib-cta-actions">
-          <Link className="button button-dark" to="/pose-generator" search={{ pose: pose.id }} hash="create">Open the pose studio <Icon name="arrow" className="icon" /></Link>
+          <Link className="button button-dark" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Open the pose studio <Icon name="arrow" className="icon" /></Link>
           <Link className="button button-outline" to="/poses/category/$category" params={{ category: category.slug }}>All {category.title.toLowerCase()} <Icon name="arrow" className="icon" /></Link>
         </div>
       </section>
@@ -179,10 +199,14 @@ function PosePage() {
           <div className="lib-related-grid">
             {related.map((entry) => (
               <Link key={entry.id} to="/poses/$slug" params={{ slug: entry.slug }} className="lib-related-card">
-                <span className="lib-related-image"><PoseFigure pose={entry} /></span>
+                <span className="lib-related-image"><PoseFigure pose={entry} sizes={RELATED_SIZES} thumbnail /></span>
                 <span className="lib-related-caption"><strong>{entry.name}</strong><small>{entry.category}</small></span>
               </Link>
             ))}
+            {(relatedExtras[pose.id] ?? []).map(({ pose: extra, href, label }) => <a key={extra.id} href={href} className="lib-related-card">
+              <span className="lib-related-image"><span className="pose-figure"><img src={extra.source} srcSet={`${extra.thumbnailSource} 480w, ${extra.source} ${extra.sourceWidth}w`} sizes={RELATED_SIZES} width={extra.sourceWidth} height={extra.sourceHeight} alt={extra.prompt} loading="lazy" decoding="async" /></span></span>
+              <span className="lib-related-caption"><strong>{extra.name}</strong><small>{label} · AI-generated</small></span>
+            </a>)}
           </div>
         </section>
       )}

@@ -21,7 +21,7 @@ function PricingPage() {
       <h1>AI pose generator pricing: <em>one-time credit packs</em></h1>
       <p>The free pose gallery stays open to everyone. Image generations are paid for with credit packs bought once, not a subscription.</p>
     </div>
-    <LandingPlans />
-    <p><Link to="/" hash="gallery" className="button button-dark">Explore the gallery <Icon name="arrow" className="icon" /></Link></p>
+    <LandingPlans source="pricing_page" />
+    <p><Link to="/poses" className="button button-dark">Explore the gallery <Icon name="arrow" className="icon" /></Link></p>
   </section>;
 }

@@ -1,0 +1,59 @@
+.gesture { background: #ede6d7; color: #201812; padding: clamp(22px, 4vw, 48px); border-radius: 6px; }
+.gesture h2 { margin: 0 0 12px; font: 400 clamp(28px, 4vw, 42px)/1.08 Georgia, serif; }
+.gesture p { line-height: 1.55; }
+.gesture__eyebrow { color: #895a25; font-size: 11px; letter-spacing: .16em; font-weight: 700; }
+.gesture__setup { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 6vw, 72px); }
+.gesture__settings { display: grid; gap: 14px; }
+.gesture__settings label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.gesture__settings select, .gesture__settings input[type="number"] { box-sizing: border-box; width: 100%; padding: 12px; background: #fffaf0; color: #201812; border: 1px solid #b8aa94; border-radius: 3px; font: inherit; }
+.gesture__local { display: grid; gap: 8px; padding: 12px; border: 1px solid #b8aa94; background: #fffaf0; }
+.gesture__local input { max-width: 100%; font: inherit; }
+.gesture__picker { display: grid; gap: 10px; padding: 12px; border: 1px solid #b8aa94; background: #fffaf0; }
+.gesture__picker-heading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.gesture__picker-heading button { flex: 0 0 auto; }
+.gesture__picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: 400px; overflow-y: auto; }
+.gesture__settings .gesture__picker-item { display: block; min-width: 0; padding: 4px; border: 1px solid #cbbda9; cursor: pointer; overflow-wrap: anywhere; }
+.gesture__picker-item:has(input:checked) { border: 2px solid #754313; padding: 3px; }
+.gesture__picker-item img { display: block; width: 100%; height: 100px; object-fit: contain; background: #ede6d7; }
+.gesture__picker-item span { display: block; padding: 6px 2px; }
+.gesture__picker-item input:focus-visible { outline: 3px solid #a25214; outline-offset: 3px; }
+.gesture__settings p, .gesture__note { margin: 0; color: #5c5244; font-size: 13px; }
+.gesture button { min-height: 44px; padding: 10px 17px; border: 1px solid #8c7c65; background: transparent; color: #201812; border-radius: 3px; cursor: pointer; font: inherit; font-weight: 700; }
+.gesture button:disabled { opacity: .45; cursor: not-allowed; }
+.gesture button:focus-visible, .gesture select:focus-visible, .gesture input:focus-visible, .gesture a:focus-visible { outline: 3px solid #a25214; outline-offset: 3px; }
+.gesture__player:focus-visible { outline: 3px solid #a25214; outline-offset: 4px; }
+.gesture .gesture__primary { background: #211912; border-color: #211912; color: #fff9ef; }
+.gesture .gesture__random { margin-top: 8px; }
+.gesture__untimed { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.gesture__complete { max-width: 580px; padding: 20px 0; }
+.gesture__complete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gesture__player-top { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
+.gesture__player-top h2 { font-size: clamp(24px, 3vw, 34px); margin-bottom: 4px; }
+.gesture__player-top p { margin: 3px 0; font-size: 13px; }
+.gesture__clock { font-size: clamp(28px, 5vw, 48px); font-variant-numeric: tabular-nums; font-weight: 700; }
+.gesture__stage { position: relative; margin: 16px 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-height: 220px; height: min(52vh, 650px); overflow: hidden; background: #d7ccba; }
+.gesture__image-frame { display: block; width: 100%; height: 100%; overflow: hidden; }
+.gesture__image-frame--mirrored { transform: scaleX(-1); }
+.gesture__stage img { display: block; min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain; }
+.gesture__image-frame--upper-detail { width: min(100%, 39vh, 487.5px); height: auto; max-height: 100%; aspect-ratio: 3 / 4; }
+.gesture__image-frame--upper-detail img { transform: scale(var(--gesture-detail-scale)); transform-origin: center top; }
+.gesture__stage-message { position: absolute; padding: 16px 20px; margin: 12px; background: #fffaf0; text-align: center; }
+.gesture__view-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.gesture__view-switch button[aria-pressed="true"] { background: #211912; border-color: #211912; color: #fff9ef; }
+.gesture__view-switch span { font-size: 13px; color: #5c5244; }
+.gesture__sound { margin: 8px 0; }
+.gesture .gesture__sound label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.gesture__sound input { flex: 0 0 auto; }
+.gesture__sound p { margin: 6px 0 0; font-size: 13px; }
+.gesture__controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.gesture__controls a { color: #493013; font-weight: 700; font-size: 13px; padding: 10px 2px; }
+.gesture__note { margin-top: 12px; }
+.gesture__player:fullscreen { box-sizing: border-box; width: 100%; height: 100%; padding: clamp(12px, 2vw, 24px); overflow: auto; background: #ede6d7; color: #201812; }
+.gesture__player:fullscreen .gesture__stage { height: min(62vh, 900px); }
+@media (max-width: 700px) {
+  .gesture__setup { grid-template-columns: 1fr; gap: 16px; }
+  .gesture__picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gesture__stage { height: min(46vh, 480px); min-height: 220px; }
+  .gesture__image-frame--upper-detail { width: min(100%, 34.5vh, 360px); }
+  .gesture__controls button { flex: 1 1 auto; }
+}

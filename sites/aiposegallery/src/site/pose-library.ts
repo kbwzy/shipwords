@@ -4,13 +4,17 @@
 // yoga-derived studies are visual references, not instruction.
 
 import type { PoseCrop } from '~/site/pose-sheet';
+import { reviewedPoseViewDescription } from './pose-view-descriptions.ts';
+import { poseViewFile, type PoseView } from './pose-image-paths.ts';
+export { poseViewFile, poseViewImage } from './pose-image-paths.ts';
+export type { PoseView } from './pose-image-paths.ts';
 
 export type PoseCategory = 'Standing' | 'Balancing' | 'Floor poses' | 'Seated' | 'Action' | 'Fashion' | 'Upper body';
 
 export type PoseSeries = 'Full body · Standard' | 'Full body · Sensual / fashion' | 'Upper body · Solo';
 
 /** A pose plus its resolved crop in the source sprite sheet, ready for poseCropStyle(). */
-export type LibraryPose = PoseCrop & { id: string; name: string; prompt: string; category: string; series: PoseSeries };
+export type LibraryPose = PoseCrop & { id: string; name: string; prompt: string; category: string; series: PoseSeries; searchTerms: readonly string[]; thumbnailSource?: string };
 
 export type PoseSheetName =
   | 'yoga'
@@ -33,29 +37,24 @@ export type PoseCopy = {
   drawingTips: readonly string[];
 };
 
-/** Which camera angle a pose photograph was shot from. Every pose has a hero angle plus side and rear studies. */
-export type PoseView = 'hero' | 'side' | 'back';
-
 export const POSE_VIEWS: readonly PoseView[] = ['hero', 'side', 'back'];
-
-/** The file id for one angle: the hero keeps the bare pose id, the others suffix `--side` / `--back`. */
-export function poseViewFile(poseId: string, view: PoseView): string {
-  return view === 'hero' ? poseId : `${poseId}--${view}`;
-}
-
-export function poseViewImage(poseId: string, view: PoseView): string {
-  return `/poses/${poseViewFile(poseId, view)}.webp`;
-}
 
 export function poseViewImage2x(poseId: string, view: PoseView): string {
   return `/poses/2x/${poseViewFile(poseId, view)}.webp`;
 }
 
-/** View-specific alt text, so image search sees three distinct photographs rather than one repeated caption. */
-export function poseViewAlt(pose: Pick<Pose, 'alt' | 'category'>, view: PoseView): string {
+/** Identify the reference series without asserting an unverified camera angle. */
+export function poseViewAlt(pose: Pick<Pose, 'alt' | 'name'> & Partial<Pick<Pose, 'id'>>, view: PoseView): string {
   if (view === 'hero') return pose.alt;
+  if (pose.id === 'look-over-shoulder') {
+    return view === 'side'
+      ? 'Side view of a standing figure looking over her shoulder, with one hand on her hip.'
+      : 'Back view of a standing figure turning her head over her shoulder, with one hand on her hip.';
+  }
+  const reviewed = pose.id ? reviewedPoseViewDescription(pose.id, view) : undefined;
+  if (reviewed) return reviewed;
   const study = view === 'side' ? 'alternate study 1' : 'alternate study 2';
-  return `AI-generated ${pose.category.toLowerCase()} pose reference, ${study}.`;
+  return `AI-generated ${study} for the ${pose.name} reference.`;
 }
 
 export type Pose = PoseCopy &
@@ -101,6 +100,8 @@ export function poseCrop(id: string): PoseCrop {
 
 type PoseSource = PoseCopy & {
   id: string;
+  /** Public URL slug when it should differ from the file/id. Defaults to the id. */
+  slug?: string;
   name: string;
   category: PoseCategory;
   tile: number;
@@ -108,80 +109,107 @@ type PoseSource = PoseCopy & {
   prompt: string;
 };
 
-/** The slug is the id: ids are already URL-safe and are what the gallery links and downloads use. */
+/** File names, downloads and generator search stay on the id. The public path uses slug. */
 function pose(source: PoseSource): Pose {
-  return { ...source, slug: source.id, ...poseCrop(source.id) };
+  return { ...source, slug: source.slug ?? source.id, ...poseCrop(source.id) };
 }
 
 export const POSE_CATEGORIES: readonly PoseCategoryEntry[] = [
   {
     slug: 'standing',
     category: 'Standing',
-    title: 'Standing Pose References for Drawing',
-    shortDescription: 'Upright figures where the whole body is visible and the line of action runs from the floor to the head.',
+    title: 'Free Standing Pose References for Drawing & Photo Inspiration',
+    shortDescription: 'Free AI-generated standing pose references for drawing practice and photo pose inspiration.',
     intro: [
-      'A standing study looks simple and is not. Once a figure is upright, everything a viewer reads about temperament comes from small offsets: which hip is higher, where the ribcage sits over the pelvis, whether the head sits forward of the shoulders or above them, and how the feet are arranged on the ground.',
-      'Use these references when you are building a character sheet, blocking a page composition, or testing how much attitude a silhouette can carry while the body stays still. Check the contact points first, then the tilt of the shoulders against the tilt of the hips, then the negative space between the arms and the torso.',
+      'Explore AI-generated standing pose references for drawing, character work and photo pose inspiration. Notice how the placement of the feet, the angle of the shoulders and the position of the hands change the silhouette and mood.',
+      'For drawing, start with the feet and supporting leg, then compare the tilt of the shoulders and hips. For a photo, use a pose as a starting point: try shifting your weight or turning slightly toward the camera, and adjust it until it feels natural. These images are AI-generated studies, not examples from real photo shoots.',
+      'Start with the Neutral stance and Weight shift cards. Sketch both outlines at the same size, mark where the feet appear in each image, and compare how the torso sits over them. Keep the first pass to the outline and foot positions so the difference between the two poses is easy to see.',
+      'When you adapt one of these poses for a photo, change two small things rather than everything: turn one foot out, drop a shoulder, or let one hand leave the hip. Keep the arms slightly away from the torso so the gaps between arm and body stay readable at a distance.',
+      'The most common drawing error is a symmetrical stance: both feet flat, both knees locked, shoulders level with the hips. Break the symmetry on purpose — shift the weight to one side, relax one knee and let the arms hang differently — and the figure reads as a person rather than a mannequin.',
+      'A useful practice loop: draw each stance three times at different sizes — once for the weight line, once for the silhouette and once for the clothing. Comparing the versions shows which part of the pose you are avoiding.',
     ],
   },
   {
     slug: 'seated',
     category: 'Seated',
     title: 'Seated Pose References for Drawing',
-    shortDescription: 'Figures on chairs, stools and the floor, where the pelvis takes weight and the torso has to fold around the seat.',
+    shortDescription: 'Browse sitting pose references on chairs, stools and the floor for figure drawing and character art.',
     intro: [
-      'Seated poses put a hard constraint in the middle of the figure: whatever the sitter rests on decides the height of the pelvis, the angle of the thighs and how far the torso can lean before the balance looks wrong.',
+      'These sitting pose references show figures on chairs, stools and the floor. In a seated pose, the surface supporting the figure decides the height of the pelvis, the angle of the thighs and how far the torso can lean before the balance looks wrong.',
       'These studies are useful for conversation scenes, interiors, portrait crops that need a lower eye line, and portfolio or magazine layouts where a seated silhouette fills a tall space differently from a standing one. Watch where the seat plane cuts the figure, and whether the clothing creases agree with the pressure points you have drawn.',
+      'A seated figure compresses at the waist and hips, so the seat plane decides almost everything. Mark where the chair edge crosses the body, hang the thighs and shins from the pelvis, and then check the angle of the upper arms against the torso; when they match the pose looks relaxed, and when they oppose it the figure reads as alert.',
+      'For interiors and conversation scenes, a seated silhouette fills vertical space differently from a standing one, which is useful for layouts. Keep the clothing folds answering the pressure points at the seat, the lower back and wherever the forearms rest.',
+      'Watch the seat contact: when a seated figure appears to float or sink, the drawing feels wrong before a single fold is added. Draw the chair edge as one line crossing the body, then check that both feet share a ground line and that the torso leans only as far as the hips allow.',
+      'A practical exercise is to copy one seated pose at three heights — full figure, waist-up and head-and-shoulders — keeping the seat line in the same place each time. The crop changes the story, not the support.',
     ],
   },
   {
     slug: 'action',
     category: 'Action',
-    title: 'Action Pose References for Drawing',
-    shortDescription: 'Walking, running and lunging figures whose weight is mid-transfer between two feet.',
+    title: 'Dynamic Pose References for Drawing: Running, Walking and Leaping',
+    shortDescription: 'Explore action pose references for drawing, including a dynamic pose reference set for running and leaping, walking, reaching and lunging.',
     intro: [
-      'A pose caught mid-motion only reads correctly when the weight is moving somewhere. The shoulders and hips counter-rotate, one side of the body compresses while the other stretches, and the trailing limb finishes the gesture.',
-      'These are good for gesture practice, storyboard beats and character sheets that need the figure from more than one angle. Draw the leading foot and the center of mass before the arms, or the pose will end up floating even when the limbs are individually correct.',
+      'These AI-generated action references include walking, running, leaping, reaching and lunging figures. Compare the tilt of the torso with the angles of the limbs to find the direction of the gesture before adding detail.',
+      'The images are independent still studies, not consecutive frames or matching views of one model. When drawing, observe whether a foot touches the ground or both feet are airborne. AI can distort hands, joints and balance, so compare with real-life references when accuracy matters.',
+      'Action references reward reading the motion line first. Trace one curve from the leading hand or foot through the torso to the trailing limb, then place the body parts so the curve survives; if the line breaks at the waist, the drawing usually reads as two separate actions instead of one.',
+      'Because these are independent stills, you have to invent the frames in between yourself. Decide which foot is planted, which side leads, and how much the torso twists before adding muscle detail.',
+      'The usual mistake is treating a dynamic pose as a static one with bent limbs: the torso stays upright and both arms extend outward. Rotate the ribcage against the pelvis and let one shoulder lead instead; the twist is what sells the movement.',
+      'Practise one action in three passes: block the motion line, add the torso core, then attach the limbs. If the pose collapses at the limb stage, the problem is almost always in the first two passes.',
     ],
   },
   {
     slug: 'floor',
     category: 'Floor poses',
-    title: 'Floor Pose References for Drawing',
-    shortDescription: 'Reclining, kneeling and inverted shapes that leave the upright line and redistribute weight to the ground.',
+    title: 'Free Floor Pose References for Drawing',
+    shortDescription: 'Free floor pose references for drawing, including reclining, kneeling and inverted studies that redistribute weight to the ground.',
     intro: [
       'Once a figure leaves its feet, the silhouette gets compressed and oblique, which is exactly why these references are hard to invent and useful to study. The hips, shoulder girdle and pelvis turn against each other, and the ground becomes the anchor every part of the drawing has to answer to.',
       'These studies suit foreshortening practice, low camera angles, costume and drapery tests where fabric piles or falls sideways, and any composition that needs a figure to sit low in the frame. Identify the support points first and the pose becomes legible.',
+      'Floor poses redistribute weight across hips, shoulders and whichever surface supports the figure. Find three or four contact points first, draw the ground line they share, and let the silhouette follow; a reclining figure that ignores the ground plane collapses into a flat shape.',
+      'Foreshortening is the other trap. Compare the length of the torso on the page with the length of the legs, and shorten or lengthen before adding detail. Low camera angles and drapery pile-ups are easier once the support line is unambiguous.',
+      'A reclining figure often fails because the body is drawn first and the surface last. Reverse the order: draw the ground plane and the contact points, then place the body on top, and the drawing will carry weight.',
+      'Try one floor pose at two camera heights — eye level and slightly above — and compare how much the foreshortening changes. That exercise makes the difference between a figure lying down and a figure pasted onto the page obvious very quickly.',
     ],
   },
   {
     slug: 'balancing',
     category: 'Balancing',
     title: 'Balance Pose References for Drawing',
-    shortDescription: 'Single-leg support studies, useful when you want a figure to look suspended in its own effort.',
+    shortDescription: 'Free balance pose reference images for drawing: single-leg support studies that make a figure look suspended in its own effort.',
     intro: [
       'Balanced poses are built on one narrow contact point, and the rest of the body answers that constraint. The lifted limb, the arms and the tilt of the head all exist to keep the mass over the supporting foot, so the drawing has to show that struggle somewhere.',
       'Take these references when you want a character to feel controlled rather than casual, or when you are studying how tension travels up one leg and through a long vertical line. The common failure is symmetry: draw the supporting side compress and the lifted side lift, never the reverse.',
+      'A one-leg balance works only when the supporting leg stays vertical and the hips stay level. Draw the support leg as a plumb line, set the lifted leg and the counterweight arm against it, and check that the torso does not drift past the supporting foot.',
+      'If your balanced figure looks like it is falling, the support leg is probably leaning or the lifted side is doing too little. Keep the lifted gesture quiet in photos; one controlled line of tension photographs better than several competing ones.',
+      'Balance poses fail when the lifted side looks decorative rather than necessary. Compress the support leg, shift the pelvis slightly over the foot and let the arms counterweight; every part should answer the same vertical line.',
+      'Practice tip: draw the support leg and pelvis first, then attach the lifted limb last. If the figure still balances with the lifted limb hidden, the underlying structure is sound.',
+      'For longer studies, hold the reference pose in silhouette and redraw it from a different angle in your sketchbook; the constraint of one support point keeps you honest about weight.',
     ],
   },
   {
     slug: 'upper-body',
     category: 'Upper body',
-    title: 'Upper Body Pose References for Drawing',
-    shortDescription: 'Bust and half-length studies where the hands and head carry the expression.',
+    title: 'Free Upper Body Pose References for Drawing',
+    shortDescription: 'Free upper-body pose reference drawings and full-body figures selected for gestures of the head, shoulders, arms and hands.',
     intro: [
-      'A cropped figure changes the job of the drawing. With the legs gone, the hands, neck and tilt of the head have to announce what the whole body is doing, so every small rotation of the ribcage reads louder than it would in a full figure.',
-      'These studies are made for character portraits, book and editorial illustration, expression sheets and lighting tests on skin. Block the shoulder line and the two forearm angles before rendering anything, and keep the crop from cutting the wrists in a way that hides the gesture.',
+      'Most of these AI-generated references show full-body figures whose head, shoulders, arms or hands carry a distinct gesture. Additional studies are framed as upper-body images and have no full-body version.',
+      'Use the images for character studies and pose sketches. Start with the direction of the shoulders and head, add the hands and arms, and compare the result with the full silhouette. AI-generated anatomy can contain errors; consult real-life and anatomical references for closer study.',
+      'In an upper body pose reference, the collarbones and shoulder slope tell most of the story before you draw a single finger. Tilt the head independently from the ribcage, check how the forearms overlap the chest, and use the gaps between elbows and torso to verify proportions.',
+      'Open a cropped study’s detail page to see how the upper-body gesture fits the full stance. For a standalone waist-up study, choose Inspect & flip here to compare the original and mirrored compositions on this page.',
     ],
   },
   {
     slug: 'fashion',
     category: 'Fashion',
-    title: 'Fashion Pose References for Drawing',
-    shortDescription: 'Editorial standing and seated studies with styled lines, clear attitude and deliberate angles.',
+    title: 'Fashion Pose References for Drawing & Photo Inspiration',
+    shortDescription: 'AI-generated fashion pose studies for illustration, outfit ideas and photo inspiration.',
     intro: [
-      'Fashion poses are a set of conventions for making a figure read at a glance: a deliberate inequality between the two sides of the body, long lines that follow the clothing, and a gaze that is rarely level at the camera.',
-      'They are a good test bed for costume design, silhouette and attitude, because the pose is chosen to show off clothes. Draw the body underneath first and hang the fabric on it afterward; the poses fall apart when the figure is copied from what the outfit does rather than what the body is doing.',
+      'Explore AI-generated fashion pose references with standing and seated figures. Look at how the angle of the body, the placement of the hands and the shape of an outfit affect the overall silhouette.',
+      'For costume illustration, sketch the figure first and then follow how the clothes fall around it. For photo inspiration, try a relaxed hand placement or a slight turn, and adapt the pose to your outfit and setting. These are AI-generated studies, not photographs from real shoots.',
+      'Fashion studies are about the silhouette the clothes create. Block the body shape first, then let the garment hang from the shoulders, hips and elbows; folds should answer the pose instead of repeating a stock pattern, which is usually the first sign that a drawing was traced from a template.',
+      'For photo inspiration, change one element at a time — a hand in a pocket, a turned ankle, a lifted chin — and keep the rest quiet. A single deliberate gesture reads better on camera than several small adjustments competing for attention.',
+      'Fashion drawings often lose the body under the clothes. Draw the figure first, then build the garment around it, and keep seams answering the shoulders and hips; a garment with no body underneath reads as a paper cut-out.',
+      'For quick studies, copy one fashion pose three times with different outfit silhouettes — long, cropped and draped. The pose stays fixed and the clothing changes, which trains you to separate posture from costume.',
     ],
   },
 ];
@@ -194,12 +222,12 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 0,
     sheet: 'fashion',
     prompt: 'Adult woman in a fashion pose looking over her shoulder, hand on hip, full body.',
-    title: 'Fashion Pose Reference: Look Over the Shoulder',
+    title: 'Look Over the Shoulder — Fashion Study',
     summary: 'A three-quarter stance with the face turned past the shoulder, so the gaze and the chest point in different directions.',
     paragraphs: [
-      'The body here is in a soft three-quarter turn while the head rotates further, past the shoulder line, so the viewer gets the chest and the face at the same time. Because the near arm is anchored on the hip, the elbow pushes out and creates a closed triangle between arm, waist and ribs; that triangle is what makes the pose read as confident rather than turned away.',
-      'Conventionally the weight sits on the back leg, which lifts the front hip and gives the torso its slight rise. Look at the neck: the sternocleidomastoid tightens on the turning side and the shoulder on that side drops a little to free the range. That asymmetry is the whole point of the pose.',
-      'For drawing, treat it as an attitude study and a costume line. The upward elbow gives you a strong diagonal to hang a sleeve, a jacket edge or a strap from. The usual mistake is rotating the whole figure with the head, which flattens the turn into a flat frontal view; keep the hips where they are and let the head be the only thing that goes past the vertical.',
+      'The figure turns her back toward the viewer and looks over one shoulder. One hand rests on the hip, creating a clear triangle between the arm, waist and ribs; keep that gap visible when sketching the silhouette.',
+      'Compare the shoulder line with the hips: the upper body turns while the legs remain oriented away from the viewer. The raised heels add a different rhythm to the stance, so mark each foot before adding details.',
+      'For drawing, use the bent arm as a guide for a sleeve, jacket edge or strap. Keep the shoulders and hips turned away while directing the face back toward the viewer; that contrast makes the over-the-shoulder gesture readable.',
     ],
     promptNotes: [
       'A three-quarter stance with the face turned past the shoulder, so the gaze and the chest point in different directions.',
@@ -221,7 +249,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 1,
     sheet: 'fashion',
     prompt: 'Adult woman sitting on a stool with crossed legs, full body.',
-    title: 'Fashion Pose Reference: Seated on a Stool with Crossed Legs',
+    title: 'Seated on a Stool with Crossed Legs — Fashion Study',
     summary: 'A seated editorial pose where crossed legs shorten the silhouette and throw the torso onto one hip.',
     paragraphs: [
       'Sitting on a stool means there is no back to lean on, so the spine holds itself upright and the crossed legs do the work of the pose. The top thigh lies across the lower one, which raises the whole leg line by a few centimetres and pushes that hip up; the torso compensates by drifting toward the other side.',
@@ -248,7 +276,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 2,
     sheet: 'fashion',
     prompt: 'Adult woman standing with one arm raised and weight shifted, full body.',
-    title: 'Fashion Pose Reference: Standing with One Arm Raised',
+    title: 'Standing with One Arm Raised — Fashion Study',
     summary: 'A standing pose with one arm lifted overhead, opening the ribcage and lengthening one side of the torso.',
     paragraphs: [
       'The lifted arm pulls the ribcage up on that side, which lengthens the waist and shortens the neck on the raised side. Because the other arm stays low, the figure has two different side shapes, and the eye follows the long line from the raised hand down through the opposite hip to the supporting foot.',
@@ -260,7 +288,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
       'Ask for the lifted elbow to stay clear of the head if the arm keeps merging with the hairline.',
     ],
     alt: 'AI-generated fashion pose reference: adult woman standing with one arm raised overhead and her weight shifted onto one leg, full body.',
-    tags: ['fashion', 'arm raised', 'standing', 'asymmetry'],
+    tags: ['fashion', 'arm raised', 'reaching up', 'standing', 'asymmetry'],
     related: ['overhead-stretch', 'expressive-1', 'upper-3', 'standing-t-pose'],
     drawingTips: [
       'Draw the lifted arm with a soft bend at the elbow instead of a rigid line against the head.',
@@ -275,7 +303,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 3,
     sheet: 'fashion',
     prompt: 'Adult woman walking in profile, full body.',
-    title: 'Fashion Pose Reference: Walking in Profile',
+    title: 'Walking in Profile — Fashion Study',
     summary: 'A true side view of a walking figure, with the stride line and the body counter-lean reading as one arc.',
     paragraphs: [
       'In profile the stride is decided by where the hips sit between the two feet, and in a catwalk walk they pass under the body rather than ahead of it. The torso leans back very slightly against the forward leg, the chest stays open and the head holds level, all of which turn a plain walk into a controlled presentation of the clothes.',
@@ -302,12 +330,12 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 0,
     sheet: 'yoga',
     prompt: 'Adult woman in mountain pose, standing upright with feet together and arms at her sides, full body, front view.',
-    title: 'Standing Pose Reference: Upright Neutral Stance',
+    title: 'Neutral Pose Reference for Drawing: Front Stance',
     summary: 'A symmetrical, front-facing standing study with the feet together and the arms hanging quietly at the sides.',
     paragraphs: [
-      'This is the flattest, most symmetrical pose in the library, which is exactly what makes it a good baseline. The figure faces the camera squarely, the feet touch along the inner edge, the arms hang beside the hips and only the hands break the outline slightly. Load is split evenly between both legs, so both hips sit at the same height.',
-      'What the silhouette gives you is pure vertical structure: a column with visible widths at shoulders, ribs, waist and hip. It reads as stillness and self-containment, so it suits a character introduction, a costume front view, or a reference plate where you want to compare proportions without any foreshortening.',
-      'The drawing risk is that symmetry turns into stiffness. In a real standing body the arms are not parallel to the torso; there is a gap that widens at the elbow and narrows at the wrist, and the shoulders are never completely level. Give one shoulder a few degrees of drop, keep the collarbones slightly curved, and taper the forearms so the hands read as weight rather than decoration. This is also a good study for the notch where the neck meets the shoulders, since nothing hides it.',
+      'An upright figure faces forward with feet close together and arms hanging at the sides. The nearly symmetrical outline offers a simple starting point for comparing the widths of the shoulders, waist and hips.',
+      'Use the upright silhouette for a costume front view or a short proportion study. Mark the head and feet first, then compare the lengths of the torso and legs before adding smaller details.',
+      'Look at the narrow spaces between the arms and torso and compare the left and right sides of the image. Keep the pose as balanced as the reference, or experiment with a slight shift for a different character.',
     ],
     promptNotes: [
       'A symmetrical, front-facing standing study with the feet together and the arms hanging quietly at the sides.',
@@ -317,9 +345,9 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tags: ['standing', 'front view', 'symmetrical', 'neutral'],
     related: ['neutral-stance', 'standing-t-pose', 'weight-shift', 'chair-upright'],
     drawingTips: [
-      'Leave a widening gap between arm and torso from shoulder to wrist; parallel arms read as stiff.',
-      'Curve the collarbones slightly and shorten one shoulder by a few degrees.',
-      'Draw the neck-to-shoulder notch first, since nothing in this pose conceals it.',
+      'Compare the narrow spaces between the arms and the sides of the torso.',
+      'Mark the head, shoulders, hips and feet before adding clothing details.',
+      'Compare the left and right sides without assuming they must be perfectly symmetrical.',
     ],
   },
   {
@@ -330,23 +358,23 @@ const POSES_SOURCE: readonly PoseSource[] = [
     sheet: 'yoga',
     prompt: 'Adult woman in tree pose, standing on one leg with hands together at the chest, full body, front view.',
     title: 'Balance Pose Reference: Single-Leg Standing with Hands at the Chest',
-    summary: 'A front-facing balance with one foot against the standing leg and the palms joined in front of the sternum.',
+    summary: 'A front-facing balance with one knee turned outward, the raised foot near the standing leg and palms together at the chest.',
     paragraphs: [
-      'One leg carries everything and the other folds out to the side, the sole resting against the inner standing leg. That lateral fold is what makes the pose asymmetric from the front: the pelvis tilts up on the lifted side, the standing hip juts out, and the raised knee points away from the body rather than forward.',
-      'The joined hands in front of the chest pull both shoulders forward and down, closing the ribcage. Together with the lift of one leg, that creates a narrow vertical with a wide horizontal band at the elbows, and the outline reads as calm and contained even though the body is doing work.',
-      'Draw the standing leg as a compressed column: the knee stays soft rather than locked, and the calf muscles tighten. The lifted thigh rotates out from the hip socket, which means the kneecap turns outward and the inner thigh faces the camera. Beginners drawing this pose usually put the lifted foot too high and let it float; check that the sole presses into the leg and the ankle is flexed. The upward drift of one hip and the slight lean of the torso toward the standing side complete the balance.',
+      'Balancing upright, the figure stands on one leg while the other knee opens to the side. The raised foot sits near the standing leg, and the palms meet in front of the chest.',
+      'Compare the vertical line of the standing leg with the sideways shape made by the bent leg. The elbows add another wide shape near the top of the otherwise narrow silhouette.',
+      'Begin with the head, torso and supporting foot, then place the raised knee and foot by comparing the spaces around them. This AI-generated image is a drawing reference, not instruction for performing the pose.',
     ],
     promptNotes: [
-      'A front-facing balance with one foot against the standing leg and the palms joined in front of the sternum.',
+      'A front-facing balance with one knee turned outward, the raised foot near the standing leg and palms together at the chest.',
       'This study is a visual reference for the silhouette, not a posture instruction.',
     ],
-    alt: 'AI-generated balance pose reference: adult woman standing on one leg with the other foot against her standing leg and hands joined at the chest, front view.',
+    alt: 'AI-generated balance pose reference: adult woman standing on one leg with the other knee turned outward, raised foot near the standing leg and hands joined at the chest.',
     tags: ['balancing', 'front view', 'single leg', 'hands at chest'],
     related: ['raised-knee-balance', 'standing-leg-hold', 'dancer-pose', 'mountain-pose'],
     drawingTips: [
-      'Turn the lifted kneecap outward so the inner thigh faces the camera.',
-      'Keep the standing knee soft and compress the calf; a locked leg reads as a prop.',
-      'Press the lifted sole into the standing leg so the foot stops floating.',
+      'Compare the outward angle of the bent leg with the standing leg.',
+      'Place the raised foot by checking its position beside the standing knee.',
+      'Use the spaces around the elbows and joined hands to check their placement.',
     ],
   },
   {
@@ -356,12 +384,12 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 2,
     sheet: 'yoga',
     prompt: 'Adult woman in warrior II yoga pose, wide stance, front knee bent and both arms extended, full body, side view.',
-    title: 'Standing Pose Reference: Wide Stance with Extended Arms',
+    title: 'Warrior II Pose Reference for Drawing: Wide Stance',
     summary: 'A wide lunge with both arms stretched horizontally, one arm forward and one back, giving a long cross-body line.',
     paragraphs: [
-      'Both arms stretch out along one horizontal axis, so the shoulders and the ground form a cross. The front knee is bent over its ankle and the back leg stays long, which puts more weight over the front foot and turns the hips open to the side. The chest faces one direction and the head can turn to face the other.',
-      'That split between shoulder axis and hip axis is the useful part of the study. From the side the figure reads as a broad, stable triangle resting on a wide base, with a single horizontal bar through the shoulders. It is a strong shape for a wide page, for a group composition that needs one figure to hold the horizontal rhythm, and for costume work on garments that open at the chest and swing at the hem.',
-      'The recurring drawing error is flattening the pelvis. If you draw both hips level and square to the camera, the bent knee no longer belongs to the body and the stance collapses into a fencer\u2019s lunge facing forward. Mark the two hip points on different depth planes first, draw the bent thigh as a tube that angles forward and out, and check the back heel: in this study it stays planted, which forces the back thigh to rotate and shortens the visible line.',
+      'Both arms extend across the image at roughly shoulder height. One knee bends while the opposite leg stretches out, creating a wide base; the torso faces largely toward the viewer while the head turns toward the bent leg.',
+      'The wide stance and horizontal arm line make a strong shape for gesture studies and broad compositions. Compare the angle of the shoulders with the pelvis, then follow the long diagonal from the hip to the extended foot.',
+      'Start with the outline of the bent leg and the diagonal of the straight leg. In this AI-generated reference the heel of the extended leg is raised, so its toes touch the floor rather than the whole foot. Use the visible shapes as a drawing reference, not as posture instruction.',
     ],
     promptNotes: [
       'A wide lunge with both arms stretched horizontally, one arm forward and one back, giving a long cross-body line.',
@@ -372,7 +400,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     related: ['triangle-pose', 'side-lunge', 'wide-hands-on-hips', 'standing-t-pose'],
     drawingTips: [
       'Place the two hip points on different depth planes before drawing the thighs.',
-      'Keep the back heel planted; that is what shortens the back leg line.',
+      'Notice the raised heel on the extended leg and the toes touching the floor.',
       'Run the arms along one horizontal axis and let the head turn separately.',
     ],
   },
@@ -383,24 +411,24 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 3,
     sheet: 'yoga',
     prompt: 'Adult woman in triangle yoga pose, wide stance, torso angled sideways, one arm reaching upward, full body.',
-    title: 'Standing Pose Reference: Side Lean with One Arm Reaching Up',
-    summary: 'A wide stance with the torso folded to one side, one arm reaching up and the other pointing down.',
+    title: 'Triangle Pose Reference for Drawing: Side Lean',
+    summary: 'A wide stance with the torso angled over one leg, one hand near the shin and the other arm raised.',
     paragraphs: [
-      'A wide base supports a torso that hinges sideways over the front leg, so the body forms two long edges that converge at the pelvis. One arm continues the line of the leaning torso upward and the other points straight down, which gives the figure a single unbroken diagonal from fingertip to fingertip.',
-      'Weight collects over the front leg and hip, and the back hip turns under, which flattens the seat and lengthens the back of the body. The head follows the top arm, so the face is turned toward the ceiling rather than the viewer. The result is a lightweight, open silhouette that fills a tall format well and stays readable at thumbnail size.',
-      'What artists get wrong is the fold itself. The spine does not bend sideways like a bow; the pelvis stays relatively level and the torso rotates and hinges at the hip joint, so the ribcage shifts sideways rather than compressing. Draw the hip crease on the folded side, keep both legs long and straight, and check that the top arm is a true continuation of the spine rather than sticking out at an angle. The arch of the lower back in the drawing usually means the pelvis was rotated incorrectly.',
+      'With feet wide apart, the figure angles the torso over one leg. One hand reaches down to the shin while the opposite arm reaches upward. The head turns toward the raised hand.',
+      'The wide base, sloping torso and raised arm make distinct directions to compare. Look at the space between the legs, then follow the line from the lower hand through the shoulders to the upper hand.',
+      'Block in the feet and the angle of the torso before adding the arms. In this image the upper arm is nearly vertical rather than a continuation of the sloping torso. Use the visible shape as a drawing reference, not as instruction for performing the pose.',
     ],
     promptNotes: [
-      'A wide stance with the torso folded to one side, one arm reaching up and the other pointing down.',
+      'A wide stance with the torso angled over one leg, one hand near the shin and the other arm raised.',
       'This study is a visual reference for the line of action, not a posture instruction.',
     ],
     alt: 'AI-generated standing pose reference: adult woman in a wide stance with her torso angled to the side and one arm reaching upward, full body.',
     tags: ['standing', 'wide stance', 'side bend', 'long line'],
     related: ['warrior-two', 'side-lunge', 'overhead-stretch', 'dancer-pose'],
     drawingTips: [
-      'Hinge at the hip rather than bowing the spine, so the ribcage shifts sideways.',
-      'Run the top arm as a continuation of the spine, not at a separate angle.',
-      'Mark the hip crease on the folded side to prove the torso has rotated.',
+      'Block in the wide stance and the slope of the torso before drawing the arms.',
+      'Compare the nearly vertical raised arm with the angled torso.',
+      'Place the lower hand against the shin and check the head direction.',
     ],
   },
   {
@@ -548,16 +576,16 @@ const POSES_SOURCE: readonly PoseSource[] = [
     title: 'Standing Pose Reference: Neutral Front Stance',
     summary: 'A plain front-facing figure study with the feet slightly apart and no gesture in the arms.',
     paragraphs: [
-      'A mannequin figure in front view removes the distractions of texture and clothing and leaves the structural questions exposed. The feet are set a little apart, toes pointing forward, so the base is a short horizontal. The arms hang without tension, and because nothing crosses the body, the outline is a clean series of widths.',
+      'This front view uses a clothed, AI-generated figure in a neutral stance. The feet are a little apart and the arms rest at the sides, giving you a clear outline to study.',
       'Treat this as the measuring plate for everything else in the library. It shows where the shoulder width sits relative to the hips, how much of the forearm falls below the waist, and how the ankles taper into the feet. When a more dramatic pose looks wrong, this is the view you compare it against.',
-      'The main thing to get right is the tilt of the pelvis over two even legs. Level hips do not mean a flat line: they mean equal compression in both knees and a slight natural curve at the waist. Draw through the landmarks, the pit of the neck, the two hip points and the ankles, before you outline anything, and keep the feet the same length in perspective rather than drawing the far foot narrower out of habit.',
+      'When drawing, mark the pit of the neck, the hip points and the ankles before outlining the figure. Compare the shoulder and hip widths, and check the position of each foot against the center of the body.',
     ],
     promptNotes: [
       'A plain front-facing figure study with the feet slightly apart and no gesture in the arms.',
-      'A mannequin base like this pairs well with later variations that add weight or gesture on top.',
+      'Use this neutral reference as a starting point for studies that add weight or gesture.',
     ],
     alt: 'AI-generated standing pose reference: neutral full-body figure facing the camera in a plain stance, front view.',
-    tags: ['standing', 'front view', 'mannequin', 'proportions'],
+    tags: ['standing', 'front view', 'neutral', 'proportions'],
     related: ['mountain-pose', 'weight-shift', 'standing-t-pose', 'walking'],
     drawingTips: [
       'Draw landmarks first: neck pit, both hip points and both ankles.',
@@ -573,23 +601,23 @@ const POSES_SOURCE: readonly PoseSource[] = [
     sheet: 'figure',
     prompt: 'Full-body mannequin standing with weight shifted onto one leg, front view.',
     title: 'Standing Pose Reference: Weight Shifted onto One Leg',
-    summary: 'A front-view stance where one leg carries the body and the hip counter-rises, breaking the symmetry.',
+    summary: 'A front-view standing figure with one knee bent outward and its heel raised.',
     paragraphs: [
-      'Shift the load onto one leg and the body instantly stops being symmetrical. The supporting side compresses, that hip lifts, and the pelvis tilts; the free leg relaxes, usually with the knee slightly bent and the foot turned out. Upward from there the torso leans back toward the carrying side to bring the head over the foot.',
-      'This is the smallest possible amount of attitude, so it is worth studying closely. The figure is still standing, still readable, and yet the whole character of the pose has changed from neutral to idle. That makes it the right reference for any character standing around in a scene: waiting, listening, thinking, about to move.',
-      'Artists routinely flatten this pose by keeping the hips level and only bending one knee. The hip has to rise on the loaded side, or the torso cannot counter-lean and the figure reads as a mannequin with a broken leg. Draw a single curve from the supporting foot up through the lifted hip to the opposite shoulder, and let the head sit slightly off center above that curve rather than in the exact middle of the shoulders.',
+      'A bent knee breaks the symmetry of this front-facing pose. One leg is straighter, while the other angles outward and ends in a raised heel; the opposite foot rests on the floor.',
+      'The asymmetry is subtle enough to use as a quiet standing pose for a character who is waiting or listening. Compare the shape with the neutral stance before adding a stronger gesture.',
+      'Mark the two feet and the bend of the knee first. Compare the angles of the shoulders and hips, then check the spaces between the arms and the torso. This AI-generated image is a gesture reference, not an anatomical diagram.',
     ],
     promptNotes: [
-      'A front-view stance where one leg carries the body and the hip counter-rises, breaking the symmetry.',
+      'A front-view standing figure with one knee bent outward and its heel raised.',
       'The asymmetry here is small on purpose; exaggerate it only if the silhouette needs to read at small sizes.',
     ],
-    alt: 'AI-generated standing pose reference: full-body figure facing the camera with weight shifted onto one leg, hip tilted, front view.',
+    alt: 'AI-generated standing pose reference: full-body figure facing forward with one knee bent outward and its heel raised.',
     tags: ['standing', 'weight shift', 'contrapposto', 'front view'],
     related: ['neutral-stance', 'standing-arms-crossed', 'fashion-hand-on-hip', 'arm-raised'],
     drawingTips: [
-      'Lift the hip on the loaded side and lean the torso back toward it.',
-      'Draw one curve from the support foot through the raised hip to the opposite shoulder.',
-      'Place the head slightly off the midpoint of the shoulder line.',
+      'Mark the straighter leg, the bent knee and the raised heel before outlining the figure.',
+      'Compare the angles of the shoulders and hips instead of assuming they are parallel.',
+      'Check the spaces between the arms, torso and legs.',
     ],
   },
   {
@@ -600,23 +628,23 @@ const POSES_SOURCE: readonly PoseSource[] = [
     sheet: 'figure',
     prompt: 'Full-body mannequin walking, three-quarter view.',
     title: 'Action Pose Reference: Walking, Three-Quarter View',
-    summary: 'A mid-stride figure seen from three-quarter front, with one leg advancing and the opposite arm swinging.',
+    summary: 'A figure stepping forward, with one leg crossing ahead, the rear heel raised and arms relaxed at the sides.',
     paragraphs: [
-      'Three-quarter front is the most common angle in illustration and the least forgiving for a walk, because both the rotation of the torso and the depth of the stride have to be believable at once. The near leg advances toward the camera and the far leg trails back, so the two legs are seen at different foreshortening lengths even though they are the same length in reality.',
-      'The torso counter-rotates against the hips: the forward leg brings its hip forward while the same-side shoulder drops back. That opposition is what gives the walk its rhythm, and it reads clearly in this angle because you can see both the chest plane and the hip plane turning in opposite directions.',
-      'What goes wrong most often is even leg length. Draw both legs at the same length on the page and the far one will look too long, so shorten the trailing leg and hide part of it behind the near thigh. Watch the hips as well: in a walk the pelvis is never level, it rises over the supporting leg and drops on the swinging side. Keep the head steady and the neck long so the figure does not appear to lurch.',
+      'Stepping forward, the figure crosses one leg in front of the other. The rear heel is raised, both arms hang loosely at the sides, and the head turns to one side.',
+      'This view is useful for studying how a step changes the silhouette. Compare the distance between the feet with where the legs overlap, and note the small spaces between the hands and the body.',
+      'Start with the overall direction of the figure and mark both feet. Add the overlap of the legs before drawing clothing details, then compare the angle of the head and the position of each hand with the reference.',
     ],
     promptNotes: [
-      'A mid-stride figure seen from three-quarter front, with one leg advancing and the opposite arm swinging.',
-      'Mannequin wording keeps the study about structure; add clothing only when you want to test silhouette.',
+      'A figure stepping forward, with one leg crossing ahead, the rear heel raised and arms relaxed at the sides.',
+      'Use the clothed AI-generated figure to study the overlap of the legs and the outline of a step.',
     ],
-    alt: 'AI-generated action pose reference: full-body figure walking, seen from three-quarter front with one leg advancing.',
+    alt: 'AI-generated action pose reference: a clothed figure stepping forward, one leg crossing ahead and the rear heel raised.',
     tags: ['action', 'walking', 'three-quarter view', 'stride'],
     related: ['walking-step', 'fashion-walk', 'neutral-stance', 'running'],
     drawingTips: [
-      'Shorten the trailing leg on the page to keep it the same length as the near one.',
-      'Rotate shoulders and hips in opposite directions through the stride.',
-      'Keep the head level so the walk does not read as a lurch.',
+      'Mark both feet and the raised rear heel before outlining the legs.',
+      'Check where the legs overlap and the space around each arm.',
+      'Compare the direction of the head with the front of the torso.',
     ],
   },
   {
@@ -626,24 +654,24 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 3,
     sheet: 'figure',
     prompt: 'Full-body mannequin sitting on a stool with crossed legs, three-quarter view.',
-    title: 'Seated Pose Reference: Stool Seat with Crossed Legs, Three-Quarter View',
+    title: 'Stool Seat with Crossed Legs, Three-Quarter View — Seated Study',
     summary: 'A torso-and-legs study on a stool, seen from three-quarter front with one leg crossed over the other.',
     paragraphs: [
-      'With no chair back, the torso on a stool is a free-standing mass balanced on the pelvis. The crossing leg adds a second layer: the near thigh lifts and turns across the body, so from three-quarter front you see the top surface of the thigh, the knee pointing toward the camera, and the hanging shin dropping behind it.',
-      'The pose is a good exercise in overlap. Two legs, one seat edge and two arms give you four or five separate planes to sort into near and far, which is exactly the skill that fails in quick figure work. It also reads well as a neutral seated attitude for scene illustration, an interview setting, or a shop interior.',
-      'Check the seat height against the shin. If the stool is tall, the hanging foot does not reach the floor and the line of the calf lengthens noticeably. If it is short, the thighs angle up and the torso has to lean forward slightly for balance. Draw the seat as a parallelogram in perspective rather than a rectangle, and put the weight clearly over one hip so the figure does not look suspended.',
+      'Crossing one leg over the other, the figure sits on a visible wooden stool. One foot reaches the floor while the foot of the crossed leg hangs above it; the hands overlap across the raised knee.',
+      'This is an exercise in sorting overlapping shapes: the forearms cross in front of the torso, and the upper leg passes across the other. The head turns to one side while the torso faces more toward the viewer.',
+      'Mark the visible seat edge, floor line and both feet before drawing the legs. Follow the contour of the crossing thigh into the hanging shin, then check where the stool legs appear behind the figure.',
     ],
     promptNotes: [
       'A torso-and-legs study on a stool, seen from three-quarter front with one leg crossed over the other.',
-      'The stool is not drawn in the reference, so imagine its plane when you build the drawing.',
+      'The stool is visible; use its seat edge and legs to orient the seated figure.',
     ],
     alt: 'AI-generated seated pose reference: full-body figure sitting on a stool with crossed legs, three-quarter view.',
     tags: ['seated', 'stool', 'crossed legs', 'three-quarter view'],
     related: ['fashion-seated', 'stool-crossed-leg', 'chair-upright', 'expressive-8'],
     drawingTips: [
-      'Draw the seat edge as a parallelogram in perspective before the thighs.',
-      'Sort the crossing thigh in front of the hanging shin with one clear overlap edge.',
-      'Check the hanging foot against the floor line to confirm stool height.',
+      'Mark the visible stool seat edge and the floor line before outlining the thighs.',
+      'Follow the crossing leg through the knee into its hanging shin.',
+      'Show one foot on the floor and the other above it.',
     ],
   },
   {
@@ -656,9 +684,9 @@ const POSES_SOURCE: readonly PoseSource[] = [
     title: 'Standing Pose Reference: Figure Leaning on a Wall',
     summary: 'A relaxed standing figure with crossed arms and crossed ankles, resting part of its weight against a vertical surface.',
     paragraphs: [
-      'A lean changes the direction of the support. Instead of standing on the feet alone, the figure transfers some load backward onto a wall through the shoulders and upper back, while the feet stay in front. Crossed ankles shorten the base and take even more work away from the legs, which is why the pose reads as relaxed waiting.',
+      'Against the wall, folded arms and overlapping legs give this figure a compact outline. The upright torso and narrow stance create a quiet silhouette that can suggest a relaxed or waiting character.',
       'Seen from the front the outline is wide at the shoulders and narrow at the feet, with the body angling slightly back from the ankles. The crossed arms add a horizontal band across the chest and drop the shoulders, closing the upper silhouette. Together these make a compact, self-contained shape that works well on a poster edge, beside text, or in a doorway scene.',
-      'Draw the vertical of the wall first, then the point where the back meets it. The most frequent mistake is a figure that leans but keeps its weight centered over the ankles, which looks like it is falling; the ankle line has to be clearly forward of the shoulder contact. Keep the crossing of the ankles legible, with the front foot in front of the back ankle and both feet flat on the ground, and remember that crossed arms fold one forearm over the other, not edge to edge.',
+      'Use the wall and its shadow to place the figure, without assuming an exact contact point hidden by the body. Keep the overlapping legs legible: one foot rests flat while the other heel is raised. At the chest, draw one forearm passing in front of the other.',
     ],
     promptNotes: [
       'A relaxed standing figure with crossed arms and crossed ankles, resting part of its weight against a vertical surface.',
@@ -668,9 +696,9 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tags: ['standing', 'leaning', 'crossed arms', 'relaxed'],
     related: ['standing-arms-crossed', 'fashion-folded-arms', 'fashion-crossed-ankles', 'weight-shift'],
     drawingTips: [
-      'Set the ankle line clearly forward of the shoulder contact with the wall.',
+      'Use the wall and shadow to position the figure without inventing a hidden contact point.',
       'Fold one forearm over the other so the crossed arms show a clear overlap.',
-      'Keep the feet flat even though the ankles cross.',
+      'Show the raised heel on one foot and the flat contact of the other.',
     ],
   },
   {
@@ -719,7 +747,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
       'Speed comes from the airborne moment; ask for a flight phase if the result looks like a fast walk.',
     ],
     alt: 'AI-generated action pose reference: full-body figure running in side view with legs opposed and torso pitched forward.',
-    tags: ['action', 'running', 'side view', 'line of action'],
+    tags: ['action', 'running', 'dynamic', 'side view', 'line of action'],
     related: ['running-stride', 'walking', 'fashion-walk', 'reaching-forward'],
     drawingTips: [
       'Pitch the torso forward from the ankles so the chest sits over the support foot.',
@@ -737,21 +765,21 @@ const POSES_SOURCE: readonly PoseSource[] = [
     title: 'Standing Pose Reference: Standing with Arms Extended Overhead',
     summary: 'A front-facing figure with both arms reaching straight above the head, stretching the torso into a narrow column.',
     paragraphs: [
-      'Travelling overhead along the body axis, both arms do three things at once: it lifts the ribcage out of the pelvis, narrows the waist, and elongates the gap between the hips and the hands. The figure becomes a tall column with one modest widening at the shoulders and a smaller one at the hips.',
-      'Because the pose rises out of the frame, it is excellent for tall page formats and for character sheets that need to show the full reach of the arms. It is also a clean anatomy study for the shoulder girdle, since raising both arms rotates the scapulae and opens the armpits where most garments fold outward.',
-      'Draw the arms as two long segments with a slight angle change at the elbow, and keep the hands roughly above the shoulders rather than converging over the head unless the study shows them touching. A common mistake is letting the arms form a perfect narrow V with the elbows locked, which makes the figure look like a drawing of a triangle rather than a person. Watch the neck, which disappears slightly when the shoulders rise; leave enough length between the jaw and the collarbone for the head to still read.',
+      'Facing forward, the figure raises both arms overhead with feet close together. The hands are separated and remain visible near the top of the image.',
+      'The raised arms and upright torso create a tall silhouette. Compare the spacing of the hands with the shoulders and notice the slight curves in the arms rather than treating them as a single straight shape.',
+      'Mark the head, shoulders and hips first, then extend the arms upward. Leave room for the fingertips and feet inside the frame, and check the spaces between the hands and around the waist.',
     ],
     promptNotes: [
       'A front-facing figure with both arms reaching straight above the head, stretching the torso into a narrow column.',
       'Great for showing arm length; the crop needs to include the hands to keep the proportion believable.',
     ],
     alt: 'AI-generated standing pose reference: full-body figure standing facing the camera with both arms extended overhead, front view.',
-    tags: ['standing', 'overhead', 'front view', 'stretch'],
+    tags: ['standing', 'overhead', 'reaching up', 'front view', 'stretch'],
     related: ['arm-raised', 'standing-t-pose', 'mountain-pose', 'triangle-pose'],
     drawingTips: [
-      'Bend the elbows very slightly instead of drawing locked straight arms.',
-      'Keep the hands near the shoulder line rather than over the crown.',
-      'Leave visible neck between the jaw and collarbone when the shoulders rise.',
+      'Leave room above the fingertips and below the feet within the frame.',
+      'Compare the spacing of the hands with the width of the shoulders.',
+      'Follow the slight curves of the arms and the spaces beside the waist.',
     ],
   },
   {
@@ -788,7 +816,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 0,
     sheet: 'seated-extra',
     prompt: 'Adult woman sitting upright on a chair, hands on knees, full body, front view.',
-    title: 'Seated Pose Reference: Upright on a Chair, Hands on Knees',
+    title: 'Upright on a Chair, Hands on Knees — Seated Drawing Study',
     summary: 'A square seated figure on a chair, hands resting on the knees and both feet flat.',
     paragraphs: [
       'Think of this as the reference point for all seated poses. The pelvis sits at the back of the seat, both feet are flat on the floor with the knees bent to roughly a right angle, and the hands rest on the knees. The torso is vertical and the shoulders are level, so the front view is remarkably simple.',
@@ -815,7 +843,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 1,
     sheet: 'seated-extra',
     prompt: 'Adult woman sitting on a chair, leaning forward with elbows on knees, full body, front view.',
-    title: 'Seated Pose Reference: Forward Lean with Elbows on Knees',
+    title: 'Forward Lean with Elbows on Knees — Seated Drawing Study',
     summary: 'A seated figure pitched forward off the chair back, elbows planted on the knees and the chest brought low.',
     paragraphs: [
       'Lean a seated figure forward and the whole mass travels over the feet and knees. The elbows land on the knees and take part of the upper body weight, the chest drops, and the spine rounds slightly. Head, chest and hands end up stacked over the feet in a compact triangle.',
@@ -842,7 +870,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 2,
     sheet: 'seated-extra',
     prompt: 'Adult woman sitting sideways on a stool with crossed legs, full body, three-quarter view.',
-    title: 'Seated Pose Reference: Sideways on a Stool with Crossed Legs',
+    title: 'Sideways on a Stool with Crossed Legs — Seated Drawing Study',
     summary: 'A three-quarter seated study with the body turned to the side of the seat and both legs angled away.',
     paragraphs: [
       'Sitting sideways on a stool rotates the pelvis while the shoulders stay turned toward the camera, so the figure shows two different orientations at once. The legs point away from the view, one crossing over the other, and the near knee becomes the most forward point of the body.',
@@ -869,7 +897,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 3,
     sheet: 'seated-extra',
     prompt: 'Adult woman sitting on the floor with knees bent and head resting on one hand, full body.',
-    title: 'Seated Pose Reference: Floor Seat with Head on One Hand',
+    title: 'Floor Seat with Head on One Hand — Seated Drawing Study',
     summary: 'A low seated figure with knees drawn up and the head propped on one hand, elbows supported by the thigh.',
     paragraphs: [
       'A floor seat changes the support completely. The weight goes through the seat and the feet, and the free arm rests an elbow on a bent knee so the head can lean on the hand. That chain, floor to pelvis, thigh to elbow, hand to head, is the structure of the whole pose and it is what makes the pose read as heavy and idle.',
@@ -896,7 +924,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 4,
     sheet: 'seated-extra',
     prompt: 'Adult woman sitting cross-legged on the floor with hands at her feet, full body, front view.',
-    title: 'Seated Pose Reference: Cross-Legged on the Floor, Front View',
+    title: 'Cross-Legged on the Floor, Front View — Seated Drawing Study',
     summary: 'A front-facing floor seat with both legs folded in and the hands reaching down to the feet.',
     paragraphs: [
       'In cross-legged sitting the two shins fold in front of the body and the knees drop toward the floor, which widens the base and lowers the whole figure. The pelvis rests directly on the ground, the spine lengthens upward, and the arms come down between the knees toward the feet.',
@@ -1151,7 +1179,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
       'Compact elbows and an open stride keep the shape readable at small sizes.',
     ],
     alt: 'AI-generated action pose reference: adult woman running with bent arms, full body, three-quarter view.',
-    tags: ['action', 'running', 'three-quarter view', 'bent arms'],
+    tags: ['action', 'running', 'dynamic', 'three-quarter view', 'bent arms'],
     related: ['running', 'reaching-forward', 'walking-step', 'fashion-walk'],
     drawingTips: [
       'Keep the elbows bent and close to the body instead of flaring them out.',
@@ -1196,21 +1224,21 @@ const POSES_SOURCE: readonly PoseSource[] = [
     title: 'Standing Pose Reference: Wide Stance with Hands on Hips',
     summary: 'A broad, planted stance with both hands on the hips and the elbows flared outward.',
     paragraphs: [
-      'Feet spread and hands planted on the hips, the figure becomes a rectangle: the feet define the bottom edge, the elbows the top corners, and the head rises out of the center. Weight is shared evenly, so both legs are straight but engaged and both hips sit at the same height, with the pelvis slightly tucked to keep the torso upright.',
-      'Of all the standing studies this one has the most assertive read, because the flared elbows widen the upper body and the wide feet widen the base at the same time. It is a common choice for character attitude, authority figures, and any moment where a figure needs to occupy space rather than fill it.',
-      'The recurring mistake is the elbow angle. When the hands rest on the hips, the elbows point out and slightly back, not sideways to the sides, so the upper arms form a narrower triangle than most drawings suggest. Draw the wrist bend clearly, since the back of the hand meets the hip and the fingers wrap forward. Keep the feet turned out a little, and make sure the head is not perfectly aligned between the shoulders, which would make the pose read as a diagram.',
+      'Feet spread and hands at the waist, the figure faces forward. Both elbows angle outward, leaving visible open spaces between the arms and the upright torso.',
+      'The broad base and outward elbows make a clear silhouette for a confident or assertive character. The head is centered over the torso in this study.',
+      'Start with the width between the feet and the outer points of the elbows. Draw the hand and wrist shapes where they meet the waist, then compare the two arm openings and the direction of the feet.',
     ],
     promptNotes: [
       'A broad, planted stance with both hands on the hips and the elbows flared outward.',
-      'The widest reading of the pose comes from elbows back and feet turned out together.',
+      'The outward elbows and wide feet create a broad silhouette.',
     ],
     alt: 'AI-generated standing pose reference: adult woman standing with her feet wide apart and both hands on her hips, full body.',
     tags: ['standing', 'wide stance', 'hands on hips', 'assertive'],
     related: ['standing-t-pose', 'warrior-two', 'fashion-hand-on-hip', 'side-lunge'],
     drawingTips: [
-      'Aim the elbows outward and slightly back rather than straight to the sides.',
-      'Show the wrist break where the back of the hand meets the hip.',
-      'Turn the feet out a little and avoid a perfectly centered head.',
+      'Mark the outward elbows and the spaces between the arms and torso.',
+      'Observe where each hand and wrist meets the waist.',
+      'Compare the width and direction of the feet with the centered head.',
     ],
   },
   {
@@ -1220,12 +1248,12 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 7,
     sheet: 'movement-extra',
     prompt: 'Adult woman standing with arms crossed and weight shifted, full body, front view.',
-    title: 'Standing Pose Reference: Crossed Arms with Shifted Weight',
+    title: 'Crossed Arms Pose Reference for Drawing: Shifted Weight',
     summary: 'A front-view standing figure with folded arms and the pelvis tilted onto one leg.',
     paragraphs: [
-      'Folded arms and a shifted hip change the whole outline of a standing figure. The arms close the chest into a horizontal band, the elbows drop near the waist, and the shoulders come slightly forward. Meanwhile the weight settles onto one leg, so the pelvis tilts and the torso leans gently back over the support side.',
-      'The pose is a good study of closed body language: everything is contained, the hands are hidden, and the head is the only part that still has a clear direction. That makes it useful for characters who are guarded, unimpressed or waiting, and for a composition where you want the middle of a figure to feel compact rather than open.',
-      'Draw the fold honestly. One forearm lies over the other and the second hand tucks under the first arm, so there is a visible overlap at the elbow. Artists frequently draw both forearms at the same depth, which flattens the chest into a panel. Watch the shoulder height, which drops slightly on the side of the upper arm, and keep both feet under the hips; a shifted hip should not slide the feet into a diagonal.',
+      'The front-facing figure folds both arms across the torso. One hand rests visibly on the opposite upper arm while the other is tucked into the fold.',
+      'The body shifts over one leg; the other knee bends and that heel lifts. The closed arm shape and relaxed stance can suggest a guarded or waiting character, depending on the surrounding scene.',
+      'Draw the overlap of the forearms before adding the hands. Compare the height of the elbows, then mark the raised heel and the foot on the floor so the lower-body silhouette matches the reference.',
     ],
     promptNotes: [
       'A front-view standing figure with folded arms and the pelvis tilted onto one leg.',
@@ -1235,9 +1263,9 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tags: ['standing', 'crossed arms', 'closed', 'front view'],
     related: ['leaning', 'weight-shift', 'fashion-folded-arms', 'upper-6'],
     drawingTips: [
-      'Overlap one forearm in front of the other and tuck the far hand under.',
-      'Drop the shoulder slightly on the side of the upper arm.',
-      'Keep both feet under the hips even with the pelvis shifted.',
+      'Overlap the forearms and observe where the visible hand rests.',
+      'Compare the heights of the elbows and shoulders.',
+      'Mark the bent knee and raised heel alongside the grounded foot.',
     ],
   },
   {
@@ -1247,24 +1275,24 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 8,
     sheet: 'movement-extra',
     prompt: 'Adult woman standing with both arms extended sideways, full body, front view.',
-    title: 'Standing Pose Reference: Front Figure with Arms Extended Sideways',
-    summary: 'A symmetrical front view with both arms held out horizontally, giving an open cross shape.',
+    title: 'T-Pose Reference for Drawing: Arms Extended',
+    summary: 'A front-facing figure with both arms held out to the sides, creating an open cross shape.',
     paragraphs: [
-      'Held out at shoulder height, both arms turn the figure into a cross. The feet are together or nearly so, the torso is vertical, and the arms run along one horizontal line through the shoulders. Nothing overlaps, so widths at the neck, chest, waist and hips are all fully visible.',
-      'This is an openly schematic pose, and that is its use: it isolates the shoulder girdle and the length of the arm against the torso. You can measure how far the fingertips sit below the hip line when the arm hangs, then rotate the same arm up ninety degrees and see the shoulder joint move in relation to the ribs. For costume work it also shows how a garment falls from an open arm line.',
-      'The drawing error is a horizontal line that ignores the body. Arms do not travel perfectly level; they drop a little from the shoulder, the elbow has a soft angle, and the hands are slightly below the shoulder in most relaxed versions. Draw the trapezius rising from the neck to the shoulder before you draw the arm, so the deltoid has somewhere to attach. Keep the head facing forward, and check that both hands are the same size, since perspective distortion is not available in a flat front view.',
+      'Outstretched arms run roughly horizontally from the shoulders in this front-facing study. The figure stands with an upright torso and feet apart, creating a broad, open silhouette.',
+      'Start with the head and torso, then compare the heights of the shoulders, elbows and hands. Use the spaces below each arm to check its direction before adding clothing details.',
+      'This AI-generated image is a drawing reference, not a measured anatomy diagram. Its hands and fingers may contain errors; compare them with your own hands or a reliable reference when studying anatomy.',
     ],
     promptNotes: [
-      'A symmetrical front view with both arms held out horizontally, giving an open cross shape.',
-      'A measurement pose: useful for comparing arm length against torso landmarks.',
+      'A front-facing figure with both arms held out to the sides, creating an open cross shape.',
+      'Compare the silhouette and arm direction; use an anatomical reference for precise proportions.',
     ],
     alt: 'AI-generated standing pose reference: adult woman standing facing the camera with both arms extended sideways, full body.',
     tags: ['standing', 'arms out', 'front view', 'proportions'],
     related: ['mountain-pose', 'wide-hands-on-hips', 'overhead-stretch', 'airplane-balance'],
     drawingTips: [
-      'Draw the trapezius slope first so the deltoid has an attachment.',
-      'Let the arms drop very slightly from the shoulder instead of a dead level line.',
-      'Give the elbow a soft angle and keep both hands the same size.',
+      'Compare the heights of the shoulders, elbows and hands.',
+      'Check the space below each arm against the torso.',
+      'Use another reference to check hand and finger anatomy.',
     ],
   },
   {
@@ -1274,24 +1302,24 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 0,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing with hands in pockets, full body, front view.',
-    title: 'Fashion Pose Reference: Standing with Hands in Pockets',
-    summary: 'A relaxed front-facing stance with both hands buried in pockets, shoulders dropped and the torso slightly closed.',
+    title: 'Standing with Hands in Pockets — Fashion Study',
+    summary: 'A front-facing standing figure with both hands tucked into pockets and arms close to the body.',
     paragraphs: [
-      'Putting both hands in pockets pulls the shoulders forward and down, shortens the apparent arm length, and gives the elbows a slight backward push. With the arms contained like that, the torso becomes the main shape, and the pose reads as casual and unbothered rather than posed.',
-      'It is a useful reference for tailoring and streetwear studies in particular, because this is the pose most clothing looks natural in: the pockets, seams and shoulder line all show their real behaviour when the arms are not held away from the body. The silhouette is narrow and calm, with one vertical line from shoulder to hip on each side.',
-      'Be careful with the wrists. When hands are in pockets, the forearms converge slightly and the wrists disappear behind the fabric, so the elbow becomes the last landmark before the body. Artists often draw the arms hanging straight with the hands visible mid-thigh, which is a different pose. Keep the shoulders dropped rather than raised, and if the weight is shifted, let the hip tilt show without letting the feet drift apart.',
+      'Pocket openings sit at the hips of this front-facing figure, with both hands tucked inside. The arms remain close to the torso and the feet are slightly apart.',
+      'For a drawing study, compare the spaces between the arms and waist, then mark where each hand disappears into the clothing. Look at the angles of the legs and feet before adding seams.',
+      'The fitted clothing and pocket shapes belong to this AI-generated image, which can contain errors in hands and anatomy. Use photographs or garments as a second reference when studying fabric and pockets.',
     ],
     promptNotes: [
-      'A relaxed front-facing stance with both hands buried in pockets, shoulders dropped and the torso slightly closed.',
-      'Tailoring and streetwear read best with the arms contained like this.',
+      'A front-facing standing figure with both hands tucked into pockets and arms close to the body.',
+      'Use the outline and placement of the pocket openings as a starting point.',
     ],
     alt: 'AI-generated fashion pose reference: adult woman standing with both hands in her pockets, front view, full body.',
     tags: ['fashion', 'hands in pockets', 'casual', 'front view'],
     related: ['fashion-casual-stance', 'expressive-4', 'fashion-crossed-ankles', 'leaning'],
     drawingTips: [
-      'End the forearm at the pocket so the wrist disappears into fabric.',
-      'Drop the shoulders rather than lifting them toward the ears.',
-      'Keep the feet close together so the relaxed read stays calm.',
+      'Mark where each hand disappears into the pocket opening.',
+      'Compare the spaces between the arms and waist.',
+      'Check the direction and spacing of the feet.',
     ],
   },
   {
@@ -1301,7 +1329,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 1,
     sheet: 'fashion-extra',
     prompt: 'Adult woman sitting on a chair, leaning forward with one hand at her face, full body.',
-    title: 'Fashion Pose Reference: Seated Chair Lean with a Hand at the Face',
+    title: 'Seated Chair Lean with a Hand at the Face — Fashion Study',
     summary: 'A seated editorial study leaning off the chair, one elbow supported and one hand near the face.',
     paragraphs: [
       'A seated pose with a deliberate elbow line runs from the chair arm or knee up to the face. The torso angles forward and to one side, the head rests against the hand, and the other arm settles somewhere loose. That continuous line from support to jaw is what makes the pose read as intimate rather than formal.',
@@ -1328,24 +1356,24 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 2,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing with one hand on her hip and weight shifted, full body.',
-    title: 'Fashion Pose Reference: One Hand on the Hip',
-    summary: 'An asymmetric standing pose, one hand at the waist and the weight carried on the opposite leg.',
+    title: 'One Hand on the Hip — Fashion Study',
+    summary: 'An asymmetric standing pose with one hand on the hip and a slight bend in one knee.',
     paragraphs: [
-      'Placing a single hand on the hip does two things at once: it lifts one elbow and creates a triangular opening between arm and waist, and it draws attention to the narrowest part of the figure. Combined with shifted weight, the result is a standing pose with a clear direction and a small amount of attitude.',
-      'The pose works well in pairs of contrasting lines. One side of the body is a long vertical from shoulder to foot; the other side is interrupted by the elbow and softened by the bend of the free knee. That juxtaposition gives the illustrator something to hang clothing on and gives a viewer a quick read.',
-      'The detail to watch is the wrist. The hand rests with fingers forward, the wrist breaks inward, and the elbow settles back behind the line of the ribs. A hand sliding up to the waist or a flat wrist instantly makes the gesture look hesitant. Also make sure the free arm responds to the weight shift instead of hanging limp and symmetric, and check that the hip the hand rests on is the higher hip, since that is what the pose is showing off.',
+      'With one hand resting on the hip, the elbow points outward and creates a triangular opening between the arm and torso. The other arm hangs at the side, giving the two sides of the silhouette different shapes.',
+      'Start by comparing the shoulder and hip lines, then follow each leg down to the feet. One knee bends slightly and the feet sit at different angles; sketch those differences before adding clothing details.',
+      'For the hand on the hip, mark the elbow, wrist and visible fingers as simple shapes first. Use the opening between the arm and waist to check their placement, and compare the reference with a real-life pose when studying anatomy.',
     ],
     promptNotes: [
-      'An asymmetric standing pose, one hand at the waist and the weight carried on the opposite leg.',
+      'An asymmetric standing pose with one hand on the hip and a slight bend in one knee.',
       'The raised elbow defines the triangle; ask for the elbow held away from the ribs.',
     ],
     alt: 'AI-generated fashion pose reference: adult woman standing with one hand on her hip and her weight shifted, full body.',
     tags: ['fashion', 'hand on hip', 'asymmetric', 'standing'],
     related: ['look-over-shoulder', 'wide-hands-on-hips', 'weight-shift', 'expressive-5'],
     drawingTips: [
-      'Break the wrist inward and let the elbow sit behind the rib line.',
-      'Rest the hand on the higher hip, the side the pose is advertising.',
-      'Bend the free knee slightly so the lower body answers the shift.',
+      'Mark the elbow, wrist and visible fingers before adding smaller details.',
+      'Use the opening between the bent arm and waist to check the silhouette.',
+      'Compare the knee bends and the angles of both feet.',
     ],
   },
   {
@@ -1355,7 +1383,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 3,
     sheet: 'fashion-extra',
     prompt: 'Adult woman turning away and looking over her shoulder, full body.',
-    title: 'Fashion Pose Reference: Turning Away with a Glance Back',
+    title: 'Turning Away with a Glance Back — Fashion Study',
     summary: 'A figure rotated mostly away from the camera, with the head turned back over one shoulder.',
     paragraphs: [
       'The back does most of the work in this turn. The torso is rotated away so you see the shoulder blades, the spine channel and the back of the hips, while the head turns back far enough to find the viewer. It is a pose built on opposition: away with the body, toward with the gaze.',
@@ -1382,12 +1410,12 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 4,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing with arms folded, full body, front view.',
-    title: 'Fashion Pose Reference: Straight Front Stance with Folded Arms',
+    title: 'Straight Front Stance with Folded Arms — Fashion Study',
     summary: 'A squared-up front-facing figure with folded arms and an even stance, dead center to the camera.',
     paragraphs: [
-      'Unlike the relaxed variation, here the feet are square and the body faces the camera directly, with both legs straight and the folded arms held roughly level. The pose is frontal and columnar, and the horizontal band of the forearms cuts the torso at the waist, which emphasizes the width of the shoulders above it.',
-      'It is a formal, self-possessed stance, and that makes it a good base for tailored clothing: a jacket shoulders and a straight hem both read clearly when the body is not twisted. It also shows how much a horizontal can organize an otherwise plain vertical figure, useful for poster design and centered compositions.',
-      'Check the fold from below. The upper hand wraps the opposite arm around the bicep, and the lower arm crosses in front of the ribs at a slight upward angle. Artists often make the band perfectly horizontal and symmetrical, which reads as a mannequin rather than a person. Also avoid a vertical neck; a small forward head with the chin slightly lowered gives the pose its guarded quality. Both feet should keep the same angle, since even a small splay breaks the square front.',
+      'Folded forearms cross the torso of this front-facing figure, whose feet are set apart. Both hands are visible near the opposite upper arms, making the overlap a useful place to start the drawing.',
+      'Compare the near-horizontal shape of the arms with the vertical stance. Mark the shoulders, elbows and spaces beside the waist before adding the smaller contours of the hands and clothing.',
+      'Use this AI-generated image for gesture and composition; hand details and proportions can contain errors. Compare with a real-life or anatomical reference when studying anatomy.',
     ],
     promptNotes: [
       'A squared-up front-facing figure with folded arms and an even stance, dead center to the camera.',
@@ -1397,9 +1425,9 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tags: ['fashion', 'folded arms', 'frontal', 'tailoring'],
     related: ['standing-arms-crossed', 'leaning', 'upper-6', 'neutral-stance'],
     drawingTips: [
-      'Angle the crossed forearms slightly upward instead of a dead horizontal.',
-      'Push the head a little forward with the chin lowered for the guarded read.',
-      'Keep both feet at the same angle to preserve the square front.',
+      'Mark the elbows and compare their distance from the torso.',
+      'Follow each forearm across the body before placing the hands.',
+      'Use the space between the feet to check the width of the stance.',
     ],
   },
   {
@@ -1409,7 +1437,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 5,
     sheet: 'fashion-extra',
     prompt: 'Adult woman walking and glancing back, carrying a handbag, full body.',
-    title: 'Fashion Pose Reference: Walking Away with a Glance Back',
+    title: 'Walking Away with a Glance Back — Fashion Study',
     summary: 'A walking figure in motion with the head turned back over the shoulder and a bag hanging from one arm.',
     paragraphs: [
       'This pose combines a forward stride with a backward glance, so the surface of the body and the direction of the gaze disagree. The hips travel into the frame while the head turns back out of it, and the carried bag adds weight on one side, which lowers that shoulder and changes the arm swing.',
@@ -1436,7 +1464,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 6,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing casually with both hands in pockets, full body.',
-    title: 'Fashion Pose Reference: Casual Relaxed Stance',
+    title: 'Casual Relaxed Stance — Fashion Study',
     summary: 'A loose standing pose with both hands in pockets, one hip dropped and the shoulders slightly uneven.',
     paragraphs: [
       'Casual is a matter of small asymmetries. One hip drops, the shoulders follow at a different angle, and the head sits slightly off center. The hands in pockets keep the arms quiet so the torso carries the pose, and the whole figure reads as someone standing still between two moments.',
@@ -1463,7 +1491,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 7,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing with ankles crossed and hands in pockets, full body.',
-    title: 'Fashion Pose Reference: Standing with Ankles Crossed',
+    title: 'Standing with Ankles Crossed — Fashion Study',
     summary: 'A narrow standing figure with the ankles crossed and the hands out of sight in pockets.',
     paragraphs: [
       'Crossing the ankles collapses the base to a single line. One foot stands flat and square while the other rests on the outside of that ankle, with the toe pointing outward. That narrow support forces the hips to tilt noticeably, and because the hands are tucked away, the emerging silhouette is essentially one long leg line rising into a soft S through the torso.',
@@ -1490,7 +1518,7 @@ const POSES_SOURCE: readonly PoseSource[] = [
     tile: 8,
     sheet: 'fashion-extra',
     prompt: 'Adult woman standing with one hand adjusting her hair, full body.',
-    title: 'Fashion Pose Reference: Standing with a Hand in the Hair',
+    title: 'Standing with a Hand in the Hair — Fashion Study',
     summary: 'A standing figure with one arm raised to the hair, elbow out and the head tilted into the gesture.',
     paragraphs: [
       'One arm lifts to the head and the elbow swings out, which opens the ribcage on that side and raises the shoulder slightly. The head tends to tilt into the hand to shorten the distance, so the neck curves and the gaze moves off camera. The other arm stays low, giving the figure two different side profiles.',
@@ -1512,255 +1540,256 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'upper-1',
+    slug: 'chin-on-hand',
     name: 'Chin on hand',
     category: 'Upper body',
     tile: 0,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, facing forward with chin resting on one hand.',
-    title: 'Upper Body Pose Reference: Chin Resting on the Hand',
-    summary: 'A front-facing portrait with the chin supported on one hand, compressing the jaw into the palm.',
+    title: 'Upper Body Pose Reference: Standing with a Hand at the Chin',
+    summary: 'A full-body standing figure touches her chin, with the other arm folded across the torso.',
     paragraphs: [
-      'With the chin on the hand, the head is pushed slightly up and back, and the jawline disappears for the length of the contact. The supporting forearm rises diagonally to the elbow, which sits low and forward, and that diagonal becomes the strongest line in the crop. The other shoulder stays relaxed and often sits a little lower.',
-      'It is a thinking pose, and what makes it work is the compression: the cheek and chin deform against the palm, and the fingers wrap around the jaw. Because the head is lifted, the neck lengthens and the collarbones become more visible, which is one reason the pose appears so often in portrait work.',
-      'The standard error is a hand that only touches the chin at a point. Real contact flattens the soft tissue, so draw the jaw moving into the palm and the fingers taking the shape of the chin rather than staying rigid. Watch the shoulder on the supporting side, which rises slightly, and keep the head from tipping so far back that the throat fills the crop.',
+      'This standing figure brings one hand to the chin while the other arm crosses the torso beneath it. Both feet remain visible, so the gesture can be studied alongside the full standing silhouette. The pose also supports a simple expression study.',
+      'For a drawing, compare the height of the elbows and trace the spaces between each arm and the body. Mark the head and shoulders first, then place the hands by observation rather than assuming exactly how much weight the chin puts on the hand.',
     ],
     promptNotes: [
-      'A front-facing portrait with the chin supported on one hand, compressing the jaw into the palm.',
-      'The contact point is the subject of the pose; keep the hand and jaw inside the crop.',
+      'A full-body standing figure touches her chin, with the other arm folded across the torso.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman facing forward with her chin resting on one hand, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing with one hand at her chin and the other arm across her torso.',
     tags: ['upper body', 'portrait', 'chin on hand', 'forward facing'],
     related: ['upper-5', 'upper-8', 'expressive-3', 'fashion-chair-lean'],
     drawingTips: [
-      'Flatten the jaw into the palm so the contact reads as weight, not a touch.',
-      'Let the supporting shoulder rise slightly above the other one.',
-      'Keep the head lift modest so the throat does not dominate the crop.',
+      'Mark the hand contact near the chin before outlining the face.',
+      'Compare the height of the elbows across the torso.',
+      'Leave the standing legs and both feet inside the frame.',
     ],
   },
   {
     id: 'upper-2',
+    slug: 'upper-over-shoulder',
     name: 'Over the shoulder',
     category: 'Upper body',
     tile: 1,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, turning and looking over the shoulder.',
-    title: 'Upper Body Pose Reference: Portrait with an Over-the-Shoulder Turn',
-    summary: 'A cropped portrait where the chest stays angled away and the head turns back toward the viewer.',
+    title: 'Upper Body Pose Reference: Standing and Looking Over the Shoulder',
+    summary: 'A full-body figure turns away while looking back over one shoulder, with both arms lowered.',
     paragraphs: [
-      'In a crop this tight, an over-the-shoulder turn is almost entirely a neck and clavicle study. The chest and shoulders stay rotated away, the near shoulder comes forward, and the head rotates back so the face sits over one shoulder. The line of the trapezius on the turning side stretches while the other side bunches.',
-      'That opposition is what gives the portrait its energy. Because the body is not facing the viewer, the face looks like it is arriving from somewhere else, which suits portraits where expression matters more than posture, and it gives you a natural reason to show the side and back of one garment.',
-      'Two errors dominate. First, the neck is drawn too wide, because the artist adds the turn on top of a frontal neck column; in reality a strong head turn narrows the visible neck and pushes the sternocleidomastoid into a diagonal. Second, the far shoulder disappears entirely, which makes the torso look flat. Keep a few centimetres of that far shoulder in the crop and check that the head does not float past the shoulder line.',
+      'Seen from behind, the standing figure turns her head back over one shoulder. Both arms hang at the sides and the legs remain in the frame, making the head turn part of a full-body reference. Notice the direction of each lowered arm.',
+      'Start by marking the direction of the shoulders and hips, then compare it with the direction of the face. Keep the visible space beside the arms and use the actual silhouette to position the feet and the turned head.',
     ],
     promptNotes: [
-      'A cropped portrait where the chest stays angled away and the head turns back toward the viewer.',
-      'Keep the far shoulder in frame so the torso does not flatten.',
+      'A full-body figure turns away while looking back over one shoulder, with both arms lowered.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman turning her head and looking over her shoulder in a portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing turned away and looking back over one shoulder, with arms lowered.',
     tags: ['upper body', 'portrait', 'over-the-shoulder', 'neck'],
     related: ['look-over-shoulder', 'fashion-turn-back', 'upper-7', 'expressive-2'],
     drawingTips: [
-      'Narrow the visible neck and draw the diagonal of the neck muscles.',
-      'Keep the chest rotation visible so the turn has somewhere to come from.',
-      'Leave part of the far shoulder in frame to give the torso depth.',
+      'Set the shoulder direction before adding the turned head.',
+      'Keep the lowered arms separate from the torso outline.',
+      'Compare the spacing of the feet with the width of the hips.',
     ],
   },
   {
     id: 'upper-3',
+    slug: 'upper-arm-over-head',
     name: 'Arm over head',
     category: 'Upper body',
     tile: 2,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, posing with one arm raised over the head.',
-    title: 'Upper Body Pose Reference: Portrait with One Arm Raised Overhead',
-    summary: 'A cropped figure with one arm lifted above the head, opening the armpit and lifting the ribcage.',
+    title: 'Upper Body Pose Reference: Standing with One Arm over the Head',
+    summary: 'A full-body figure crosses her legs and curves one raised arm over the head.',
     paragraphs: [
-      'A raised arm in a portrait crop takes up a quarter of the frame and changes the whole torso. The armpit opens, the ribcage lifts on that side, the shoulder rotates so the deltoid rolls toward the head, and the waist visibly lengthens. The other arm usually drops away, which makes the two sides of the upper body read very differently.',
-      'The crop makes this pose useful for showing the full range of the shoulder, which is where figure drawings most often go wrong. You can see the clavicle angle change, the scapula rotate, and the breast and ribs respond to the stretch. It also creates an elegant open shape with a strong diagonal from the raised hand down through the opposite hip.',
-      'Draw the lifted arm as a continuation of the torso rather than a limb attached above it. The elbow travels up and slightly out, and the armpit is a deep fold, not a smooth curve. When the arm is raised the shoulder loses its usual round shape and flattens, so do not reuse the same shoulder you would draw for a lowered arm. Check that the raised hand is still inside the crop and that the ribs above the raised side move outward.',
+      'A single arm curves above the head while the other hangs down, giving the figure two different sides. The legs cross below the hips, and the full figure, including the raised hand and feet, is visible. Notice how the lowered arm balances the larger raised shape.',
+      'When sketching, first compare the arch of the lifted arm with the tilt of the shoulders. Then mark where the legs overlap and keep the gaps beside the waist and between the arm and head readable.',
     ],
     promptNotes: [
-      'A cropped figure with one arm lifted above the head, opening the armpit and lifting the ribcage.',
-      'Watch the raised shoulder: it flattens instead of staying round.',
+      'A full-body figure crosses her legs and curves one raised arm over the head.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman posing with one arm raised over her head, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing with crossed legs and one arm curved over her head.',
     tags: ['upper body', 'portrait', 'arm raised', 'shoulder'],
     related: ['arm-raised', 'fashion-adjust-hair', 'overhead-stretch', 'upper-1'],
     drawingTips: [
-      'Fold the armpit deeply instead of drawing the arm as a smooth curve.',
-      'Flatten the raised shoulder; it loses its round shape with the arm up.',
-      'Let the ribs on the lifted side move outward and the waist lengthen.',
+      'Trace the curve from the raised elbow to the hand.',
+      'Leave a clear gap between the arm and the head.',
+      'Mark the overlap of the legs before adding details.',
     ],
   },
   {
     id: 'upper-4',
+    slug: 'profile-portrait',
     name: 'Side profile',
     category: 'Upper body',
     tile: 3,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, looking to the side in profile.',
-    title: 'Upper Body Pose Reference: Profile Portrait',
-    summary: 'A true side view of the head and shoulders, where the facial profile and the neck angle carry the drawing.',
+    title: 'Upper Body Pose Reference: Standing Figure with Head Turned to the Side',
+    summary: 'A full-body standing figure turns her head to the side while the torso faces mostly forward.',
     paragraphs: [
-      'In profile, everything depends on one edge. The forehead, brow, nose, lips, chin and jaw trace a single outline, and behind it the neck runs down to a shoulder that sits forward of the ear. The far shoulder is largely hidden, and the visible torso becomes a shallow slab.',
-      'This is the cleanest way to study the relationship between the head and the shoulder girdle, because nothing overlaps it. It is also the view where mistakes are most obvious: a profile drawn from front-view habits produces a flat face and a neck that starts behind the ear instead of under it.',
-      'Start with the skull as a circle and place the features relative to its mass, then draw the neck rising from the ribcage to below the ear. The jaw projects forward of the neck, not directly above it. Check the shoulder line: in profile it appears narrow and slightly sloped, and the upper back curves gently outward rather than dropping straight from the neck.',
+      'Although the face is turned to the side, the shoulders and torso are seen much closer to the front. Both arms are lowered and the full figure is visible, with the legs close together. The whole figure provides context for the turn.',
+      'To draw the turn, compare the line of the nose and chin with the direction of the shoulders. Sketch the head as a mass before adding features, then check the position of both arms and feet against the standing silhouette.',
     ],
     promptNotes: [
-      'A true side view of the head and shoulders, where the facial profile and the neck angle carry the drawing.',
-      'Side views expose anatomy errors; keep the head mass large enough for the profile to sit on.',
+      'A full-body standing figure turns her head to the side while the torso faces mostly forward.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman in a profile view with her head turned to the side, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing with her torso facing forward and her head turned to the side.',
     tags: ['upper body', 'profile', 'head study', 'neck'],
     related: ['upper-7', 'upper-2', 'expressive-9', 'fashion-walk'],
     drawingTips: [
-      'Build the skull as a circle and place features off its mass.',
-      'Let the jaw project forward of the neck rather than sitting above it.',
-      'Slope the profile shoulder line and curve the upper back gently outward.',
+      'Compare the direction of the face with the shoulders.',
+      'Draw the head mass before placing the profile features.',
+      'Check where the lowered hands sit beside the hips.',
     ],
   },
   {
     id: 'upper-5',
+    slug: 'hand-on-cheek',
     name: 'Hand on cheek',
     category: 'Upper body',
     tile: 4,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, resting one cheek on one hand.',
-    title: 'Upper Body Pose Reference: Cheek Resting in One Hand',
-    summary: 'A portrait where the head leans into the palm, so the face is supported at an angle rather than lifted.',
+    title: 'Upper Body Pose Reference: Standing with a Hand at the Cheek',
+    summary: 'A full-body standing figure tilts her head toward one hand while the other arm crosses her torso.',
     paragraphs: [
-      'Whereas a chin rest lifts the head, a cheek rest tips it sideways as well as up. The cheekbone sinks into the heel of the palm, the fingers reach toward the temple, and the head tilts so the ear on the supported side drops toward the shoulder. The whole upper body picks up that lean.',
-      'The pose reads as soft and contemplative, and it gives a face a tilt that can be hard to invent without looking broken. Because the head is pushed against the hand, one side of the jaw compresses and the mouth may shift slightly. Those small deformations are the entire charm of the pose.',
-      'Draw the contact as a wide, flat area, not a point. The heel of the hand sits under the cheekbone and the fingers spread toward the hair, so the palm covers more of the face than many artists expect. Watch the supporting arm: the forearm must rise steeply to reach the face, and its elbow is usually the lowest element of the crop. Keep the head tilt supported by the neck rather than folding the neck sideways.',
+      'At the cheek, the head tilts toward one hand, while the opposite arm crosses in front of the torso. The figure is standing, with both feet visible and set apart beneath the body. Keep this relationship visible when simplifying the shapes.',
+      'Study the small spaces between the hands, arms and face before drawing the clothing. Mark the head angle and the two elbow positions, then compare the upper-body gesture with the stance rather than treating this image as a close portrait.',
     ],
     promptNotes: [
-      'A portrait where the head leans into the palm, so the face is supported at an angle rather than lifted.',
-      'The heel of the hand should sit under the cheekbone, wider than a single contact point.',
+      'A full-body standing figure tilts her head toward one hand while the other arm crosses her torso.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman resting one cheek on one hand, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing with one hand at her cheek and the opposite arm across her torso.',
     tags: ['upper body', 'portrait', 'cheek on hand', 'head tilt'],
     related: ['upper-1', 'floor-knees-bent', 'fashion-chair-lean', 'upper-8'],
     drawingTips: [
-      'Spread the palm so the contact covers cheekbone to temple.',
-      'Fold the head into the hand by bending the neck, not by tilting the whole spine.',
-      'Keep the supporting elbow low and forward in the crop.',
+      'Mark the cheek and hand contact before outlining fingers.',
+      'Compare the two elbow positions against the waist.',
+      'Keep both feet visible when drawing the full stance.',
     ],
   },
   {
     id: 'upper-6',
-    name: 'Portrait with folded arms',
+    slug: 'upper-folded-arms',
+    name: 'Standing with folded arms',
     category: 'Upper body',
     tile: 5,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, facing forward with folded arms.',
-    title: 'Upper Body Pose Reference: Frontal Portrait with Folded Arms',
-    summary: 'A square-on portrait crop closed off by crossed arms, with the shoulders brought forward.',
+    title: 'Upper Body Pose Reference: Standing Front View with Folded Arms',
+    summary: 'A full-body front-facing figure stands with folded arms and feet set slightly apart.',
     paragraphs: [
-      'Crossed arms in a tight crop take away the hands and much of the silhouette, leaving the face and the forearms as the two active shapes. The forearms cross below the chest, the elbows drop, and the shoulders roll forward slightly, which narrows the chest and pushes the head up a little to compensate.',
-      'That closed structure is why the pose reads as withheld. It is a strong choice for a character who is evaluating the viewer, and for portrait compositions where you want attention concentrated on the face with no distraction from the hands.',
-      'The drawing problem here is layering. In a frontal crop you have forearm over forearm, both sleeves crossing the body, and the shoulder line above. Sort them into three planes and keep the edges clean. Also watch the neck, which appears shorter because the shoulders have rolled forward, and make sure the head has not been sunk into the collarbones to compensate. A small amount of forward head is accurate; a disappearing neck is not.',
+      'A frontal figure folds her arms across the torso and stands with both feet apart. The hands, shoulders and legs all remain in the image, so the reference can be used for either the upper-body gesture or the whole stance. Look for the overlapping elbows.',
+      'For a clear drawing, follow the overlap of the forearms before adding the torso outline. Compare elbow width with shoulder width, then place the feet under the figure using the space between them as a guide.',
     ],
     promptNotes: [
-      'A square-on portrait crop closed off by crossed arms, with the shoulders brought forward.',
-      'Keep the arms below the chest so the face stays the subject.',
+      'A full-body front-facing figure stands with folded arms and feet set slightly apart.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman facing forward with folded arms, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman facing forward with folded arms and feet apart.',
     tags: ['upper body', 'portrait', 'folded arms', 'frontal'],
     related: ['standing-arms-crossed', 'fashion-folded-arms', 'upper-1', 'upper-9'],
     drawingTips: [
-      'Separate forearm, sleeve and shoulder into three clean planes.',
-      'Roll the shoulders forward slightly to close the chest.',
-      'Do not sink the head so low that the neck disappears.',
+      'Separate the overlapping forearms with clear contour lines.',
+      'Compare the width of the elbows and shoulders.',
+      'Use the space between the feet to place the stance.',
     ],
   },
   {
     id: 'upper-7',
+    slug: 'upper-gaze-aside',
     name: 'Looking to the side',
     category: 'Upper body',
     tile: 6,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, turning her gaze to the side.',
-    title: 'Upper Body Pose Reference: Frontal Body with the Gaze Turned Aside',
-    summary: 'A portrait facing near the camera while the eyes and head turn away to one side.',
+    title: 'Upper Body Pose Reference: Standing with the Head Turned Aside',
+    summary: 'A full-body standing figure turns her head aside while the shoulders remain mostly frontal.',
     paragraphs: [
-      'The smallest turn in the upper-body set keeps the shoulders roughly frontal, the head rotates only partway, and the gaze goes further than the face. That separation between chest direction, face direction and eye direction is what gives the portrait its psychological distance.',
-      'For portrait artists it is a welcome change from a locked camera gaze. A subject who is not looking at the viewer reads as caught in thought or in conversation, and the partial turn keeps both eyes visible, which is easier to place on the face than a full profile.',
-      'The detail that fails most often is the eyes. When the head has turned only a little, both irises should sit noticeably toward the side of their sockets, and the far eye shows less white than the near one. If you draw the pupils centered, the subject looks poised between two states. Follow the turn through the jaw and cheek as well, since a head turn rotates the whole head, not only the eyes and nose.',
+      'Looking away from the camera, the figure keeps the shoulders near a frontal position while turning the head to one side. The arms hang down and the legs and feet remain visible in the full-body image. The whole stance gives the gesture context.',
+      'Begin with the shoulder line and the angle of the head; the contrast between them carries the gesture. Compare the hands with the hips and check the stance before adding facial details, which are small in this reference.',
     ],
     promptNotes: [
-      'A portrait facing near the camera while the eyes and head turn away to one side.',
-      'The eyes should travel further than the head; that gap is the pose.',
+      'A full-body standing figure turns her head aside while the shoulders remain mostly frontal.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman facing near the camera with her gaze turned to the side, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing with arms lowered and her head turned to the side.',
     tags: ['upper body', 'portrait', 'gaze', 'head turn'],
     related: ['upper-4', 'upper-2', 'expressive-9', 'upper-9'],
     drawingTips: [
-      'Push both irises toward the side of the eye socket, less white on the far eye.',
-      'Keep the chest frontal so the head turn reads as a separate action.',
-      'Follow the turn into the jaw and the cheek, not only the nose.',
+      'Set the shoulder line before turning the head.',
+      'Compare the lowered hands with the hips.',
+      'Use the visible foot spacing to establish the stance.',
     ],
   },
   {
     id: 'upper-8',
+    slug: 'clasped-hands-portrait',
     name: 'Hands clasped',
     category: 'Upper body',
     tile: 7,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, looking down with hands clasped.',
-    title: 'Upper Body Pose Reference: Portrait Looking Down with Clasped Hands',
-    summary: 'A downward-tilted portrait with both hands joined in front of the chest and the shoulders rounded.',
+    title: 'Upper Body Pose Reference: Standing and Looking Down with Hands Joined',
+    summary: 'A full-body figure looks down with hands joined low in front of the pelvis.',
     paragraphs: [
-      'Looking down changes the whole construction of a portrait. The forehead comes toward the viewer, the eyes sit under a heavier brow, and the face foreshortens from cranium to chin. Joined hands below complete the loop: the arms meet at the center, the elbows pull together, and the shoulders round inward.',
-      'This is a quieter, inward pose than the frontal portraits in the set, and it is valuable for the head-down angle, which is hard to fake because the features compress differently from a level view. It works well for contemplative or solemn characters and for any crop where the top and bottom of the figure close toward the middle.',
-      'Watch the foreshortening. The distance from brow to chin shortens, the nose projects less, and the top of the head becomes visible. Many drawings keep level-view feature spacing and simply drop the eyes, which produces a face that looks flattened rather than tilted. In the hands, remember that clasping means the fingers interlace or the palms face each other, so there is a visible overlap of knuckles rather than two flat palms pressed together.',
+      'With the head lowered, the figure brings both hands together low in front of the pelvis. The arms angle toward the center and the feet remain together within the full-body frame. The lowered hands make a small focal point.',
+      'For a sketch, compare the tilt of the head with the near-frontal shoulders, then follow each arm down to the joined hands. Keep the hand placement below the waist and use the reference for the overlap rather than inventing individual fingers.',
     ],
     promptNotes: [
-      'A downward-tilted portrait with both hands joined in front of the chest and the shoulders rounded.',
-      'Head-down angles need real foreshortening between brow and chin.',
+      'A full-body figure looks down with hands joined low in front of the pelvis.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman looking down with her hands clasped in front of her, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman standing and looking down with her hands joined low in front.',
     tags: ['upper body', 'portrait', 'looking down', 'clasped hands'],
     related: ['upper-1', 'upper-5', 'chair-lean-forward', 'upper-6'],
     drawingTips: [
-      'Compress the brow-to-chin distance and show the top of the head.',
-      'Round the shoulders inward so the arms meet at the center.',
-      'Overlap the knuckles in the clasp instead of flattening two palms together.',
+      'Place the joined hands low below the waist.',
+      'Compare the lowered head angle with the shoulder line.',
+      'Keep the two arms readable as they meet.',
     ],
   },
   {
     id: 'upper-9',
-    name: 'Forward portrait',
+    slug: 'forward-leaning-portrait',
+    name: 'Forward lean, hands on knees',
     category: 'Upper body',
     tile: 8,
     sheet: 'upper-extra',
     prompt: 'Adult woman, upper-body portrait, leaning forward and looking at the camera.',
-    title: 'Upper Body Pose Reference: Forward-Leaning Portrait at the Camera',
-    summary: 'A direct portrait where the torso tips toward the viewer and the face is brought close to the lens.',
+    title: 'Upper Body Pose Reference: Standing Figure Leaning Forward with Hands on Knees',
+    summary: 'A full-body figure leans forward with hands resting near the knees and looks toward the viewer.',
     paragraphs: [
-      'Leaning in toward the camera compresses the torso and enlarges the head relative to the shoulders. The neck extends forward, the chin may lift or drop depending on the height of the lens, and the shoulders slide forward and narrow in the crop. The gaze hits the viewer head-on.',
-      'That combination, close head and reduced shoulders, produces an unusually direct portrait. It reads as approach, interest or challenge depending on the expression, and it is a useful alternative to the level and distant portraits that dominate reference sets.',
-      'The mistake is drawing a normal bust and simply making it bigger. A forward lean pushes the collarbones out, captures the neck as a diagonal rather than a vertical, and starts to show the top plane of the shoulders. Check the ears, which move back as the head advances, and keep the eyes at a consistent distance from the brow whether the chin is raised or lowered. If the head is too close, the crop will cut the shoulders and lose the lean entirely.',
+      'Leaning toward the viewer, the figure places both hands near the knees while keeping the feet apart. The image includes the full figure rather than a close view of the face and shoulders. The head faces forward above the two angled arms.',
+      'Mark the forward tilt of the torso and the positions of both hands before sketching the legs. Compare shoulder width with the distance between the knees, and keep enough room around the feet to show the standing support.',
     ],
     promptNotes: [
-      'A direct portrait where the torso tips toward the viewer and the face is brought close to the lens.',
-      'Keep enough shoulder in the crop for the forward lean to be visible.',
+      'A full-body figure leans forward with hands resting near the knees and looks toward the viewer.',
+      'The prompt requests an upper-body portrait; this reference image shows the full figure.',
     ],
-    alt: 'AI-generated upper body pose reference: adult woman leaning forward and looking directly at the camera, portrait crop.',
+    alt: 'AI-generated full-body pose reference: adult woman leaning forward with hands near her knees, facing the camera.',
     tags: ['upper body', 'portrait', 'leaning in', 'direct gaze'],
     related: ['upper-6', 'upper-7', 'chair-lean-forward', 'reaching-forward'],
     drawingTips: [
-      'Run the neck as a diagonal and show the top plane of the shoulders.',
-      'Push the collarbones forward as the torso tips in.',
-      'Keep enough shoulder inside the crop for the lean to be legible.',
+      'Mark the forward lean before drawing the torso outline.',
+      'Place each hand near its corresponding knee.',
+      'Compare the spacing of the feet with the knees.',
     ],
   },
   {
     id: 'expressive-1',
+    slug: 'fashion-hand-to-hair',
     name: 'Hand to hair',
     category: 'Fashion',
     tile: 0,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing with one hand raised to her hair, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Full-Length Pose with a Hand Raised to the Hair',
+    title: 'Full-Length Pose with a Hand Raised to the Hair — Fashion Study',
     summary: 'A full-length standing editorial pose with one hand in the hair and the rest of the body held long.',
     paragraphs: [
       'Stretched over a full-length frame, the grooming gesture turns the raised arm into a long diagonal against the body. The elbow lifts above the shoulder, the wrist folds into the hair, and the opposite arm hangs or rests so that the two sides of the figure contrast. The stance stays tall, with the hips level or slightly tilted.',
@@ -1782,12 +1811,13 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-2',
+    slug: 'fashion-full-look-back',
     name: 'Turned fashion pose',
     category: 'Fashion',
     tile: 1,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing turned away and looking over her shoulder, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Full-Length Turn with a Look Back',
+    title: 'Full-Length Turn with a Look Back — Fashion Study',
     summary: 'A full-body figure turned mostly away from the camera, head coming back over the shoulder.',
     paragraphs: [
       'Full length changes the over-the-shoulder turn. Here the back and the hips take up the lower two thirds of the image, and the head turn sits at the top as the entry point for the eye. With the body angled away, one leg usually carries the weight and the other trails, so the figure is not just rotated but also offset.',
@@ -1809,12 +1839,13 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-3',
+    slug: 'fashion-seated-on-block',
     name: 'Seated on a block',
     category: 'Fashion',
     tile: 2,
     sheet: 'expressive-extra',
     prompt: 'Adult woman sitting with crossed legs and one hand at her chin, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Seated with Crossed Legs and Hand at the Chin',
+    title: 'Seated with Crossed Legs and Hand at the Chin — Fashion Study',
     summary: 'A low seated editorial pose on a block, legs crossed and one elbow raised to support the head.',
     paragraphs: [
       'Perched on a low block, the hips sit close to the floor and the knees rise above hip height, so the legs fold upward rather than extending. Crossing them pulls the knees together and shortens the visible leg dramatically. Meanwhile the elbow comes up to bring the hand to the chin, closing the upper half of the figure into a compact knot.',
@@ -1836,12 +1867,13 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-4',
+    slug: 'fashion-one-hand-pocket',
     name: 'Relaxed tailored look',
     category: 'Fashion',
     tile: 3,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing with one hand in a pocket, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Standing with One Hand in a Pocket',
+    title: 'Standing with One Hand in a Pocket — Fashion Study',
     summary: 'A standing study with a single hand tucked into a pocket and the rest of the body held asymmetric.',
     paragraphs: [
       'One hand in a pocket is the asymmetric version of the withdrawn-hands pose. That side of the body compresses, the shoulder drops, and the hip moves slightly toward the pocket hand, while the other arm stays free to swing or rest. The result is a natural one-sided lean that tailors love.',
@@ -1863,66 +1895,67 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-5',
-    name: 'Dress with hand on hip',
+    slug: 'fashion-dress-hand-on-hip',
+    name: 'Crossed legs, hand on hip',
     category: 'Fashion',
     tile: 4,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing with one hand on her hip and legs crossed, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Dress Pose with Hand on Hip and Crossed Legs',
-    summary: 'A dress look with a hand on the hip, the legs crossed and the weight on one foot.',
+    title: 'Hand on Hip with Crossed Legs — Fashion Study',
+    summary: 'A full-body standing figure crosses her legs and rests one hand on her hip.',
     paragraphs: [
-      'Crossed legs narrow the base to a line, and the hand on the hip opens the upper half. Together they produce an hourglass: a wide, angular top built from arm and elbow, a narrow waist, and a lower body compressed into one long leg line. In a dress this reads immediately, because the hem follows that narrow lower shape.',
-      'The pose is a standard for garment photography and illustration, and the mechanics are worth knowing because they decide how fabric falls. The crossed leg creates a long diagonal from hip to ankle, and the raised elbow puts tension across the bodice or top, so drapery behaves very differently on each side.',
-      'The recurring failure is cross legs drawn as a standing figure with one foot out. The crossed leg must have its knee brought across the body and its foot placed outside the standing ankle, which turns the hips. Draw the hip pushed out to the standing side and the torso leaning back over it, and check the hand: fingers forward on the hip and elbow back, not the other way around. These three decisions carry the whole silhouette.',
+      'Crossed legs narrow the base of this standing figure, while the bent arm opens a triangular space beside the waist. One hand rests on the hip and the other hangs at the side; both feet are clearly visible.',
+      'Use the overlap of the legs and the elbow shape to establish the silhouette before adding clothing details. Compare the placement of each foot with the hips and note that the fitted outfit does not form a skirt or a flowing hem.',
     ],
     promptNotes: [
-      'A dress look with a hand on the hip, the legs crossed and the weight on one foot.',
-      'The crossed leg narrows the base; keep the standing ankle as the only ground contact.',
+      'A standing figure crosses her legs with one hand resting on her hip.',
+      'Keep the space between the bent arm and waist visible.',
     ],
-    alt: 'AI-generated fashion pose reference: adult woman standing with one hand on her hip and her legs crossed, wearing a dress, full body, fashion photography.',
-    tags: ['fashion', 'dress', 'crossed legs', 'hand on hip'],
+    alt: 'AI-generated fashion pose reference: adult woman standing with crossed legs and one hand on her hip, full body.',
+    tags: ['fashion', 'crossed legs', 'hand on hip', 'standing'],
     related: ['fashion-hand-on-hip', 'expressive-6', 'expressive-7', 'fashion-crossed-ankles'],
     drawingTips: [
-      'Bring the crossed knee across the body and place that foot outside the standing ankle.',
-      'Push the hip out to the standing side and lean the torso back over it.',
-      'Angle the hand with fingers forward and the elbow back.',
+      'Mark the overlap of the legs before drawing the feet.',
+      'Leave a clear space between the elbow and waist.',
+      'Compare the lowered hand with the hip and thigh.',
     ],
   },
   {
     id: 'expressive-6',
-    name: 'Turning in a dress',
+    slug: 'fashion-turning-dress',
+    name: 'Hand near shoulder',
     category: 'Fashion',
     tile: 5,
     sheet: 'expressive-extra',
     prompt: 'Adult woman turning in a flowing dress with one hand near her shoulder, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Turning in a Flowing Dress',
-    summary: 'A rotating figure in a full skirt, one hand near the shoulder, with the dress swinging around the body.',
+    title: 'Crossed Legs with a Hand near the Shoulder — Fashion Study',
+    summary: 'A full-body figure crosses her legs, turns her head and lifts one hand near her shoulder.',
     paragraphs: [
-      'A turn with volume in the garment produces two motion systems at once: the body rotates around the spine and the dress trails behind it. The torso twists, one hand rises near the shoulder, and the hem swings outward in a fan, lagging a fraction of a second behind the hips. The pose is one still frame from a rotation.',
-      'This is the study to pick when you want to draw drapery that is not simply hanging. The skirt tells you where the body just was, so it adds a time dimension to a single image, and it opens a wide shape at the lower half that balances the narrow waist and shoulders.',
-      'Two errors ruin it. First, the dress is drawn as a static bell; a turning skirt is asymmetric, with folds gathering on the trailing side and the hem riding higher where the fabric is pulled. Second, the body is drawn frontal. A turn means shoulders and hips are not parallel, so pick the offset and keep it: one hip leads, the other lags. The hand near the shoulder should follow the turn direction rather than reaching forward.',
+      'A lifted hand rests near the shoulder while the head turns toward the other side. The legs overlap below the hips, the other arm hangs away from the body, and the entire standing figure is visible. Both feet remain inside the frame.',
+      'Begin the drawing with the head direction, the raised elbow and the crossed legs. Compare the spaces around both arms, then place the feet from the reference. The fitted clothing has no visible skirt or swinging hem in this image.',
     ],
     promptNotes: [
-      'A rotating figure in a full skirt, one hand near the shoulder, with the dress swinging around the body.',
-      'A turning skirt is asymmetric; the trailing folds are what sell the motion.',
+      'A standing figure crosses her legs and lifts one hand toward her shoulder.',
+      'The prompt requests a flowing dress; this reference image shows fitted clothing.',
     ],
-    alt: 'AI-generated fashion pose reference: adult woman turning in a flowing dress with one hand near her shoulder, full body, fashion photography.',
-    tags: ['fashion', 'drapery', 'motion', 'turn'],
+    alt: 'AI-generated fashion pose reference: adult woman standing with crossed legs and one hand near her shoulder, full body.',
+    tags: ['fashion', 'crossed legs', 'hand near shoulder', 'head turn'],
     related: ['expressive-5', 'fashion-turn-back', 'expressive-7', 'look-over-shoulder'],
     drawingTips: [
-      'Make the skirt asymmetric, with folds gathering on the trailing side.',
-      'Offset shoulders and hips instead of a frontal turn.',
-      'Let the hem rise where the fabric is pulled outward.',
+      'Mark the raised elbow and hand near the shoulder.',
+      'Compare the head direction with the shoulder line.',
+      'Show the overlap of the crossed legs clearly.',
     ],
   },
   {
     id: 'expressive-7',
+    slug: 'fashion-crossed-legs-pockets',
     name: 'Crossed-leg fashion pose',
     category: 'Fashion',
     tile: 6,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing with legs crossed and hands in pockets, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Crossed Legs with Hands in Pockets',
+    title: 'Crossed Legs with Hands in Pockets — Fashion Study',
     summary: 'A collapsed base and hidden hands, leaving a narrow S-shaped silhouette with no visible gesture.',
     paragraphs: [
       'Take a crossed-leg stance and put both hands in pockets and almost nothing is left to read except the shape. The legs converge to a single support line, the torso leans to counterbalance, and the arms disappear into the sides. What remains is a long S curve from one shoulder down to the crossed ankle.',
@@ -1944,12 +1977,13 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-8',
+    slug: 'fashion-stool-forward-lean',
     name: 'Leaning on a stool',
     category: 'Fashion',
     tile: 7,
     sheet: 'expressive-extra',
     prompt: 'Adult woman sitting on a stool and leaning forward, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Seated on a Stool, Leaning Forward',
+    title: 'Seated on a Stool, Leaning Forward — Fashion Study',
     summary: 'A tall seat with the torso folded forward, elbows on the thighs and the head low.',
     paragraphs: [
       'On a stool, leaning forward brings the chest down over the thighs and stacks the head, shoulders and hips in a forward offset. Because there is no back to rest against, the pelvis sits at the edge of the seat and the feet take some of the load, so the figure angles forward from the base rather than folding in place.',
@@ -1971,12 +2005,13 @@ const POSES_SOURCE: readonly PoseSource[] = [
   },
   {
     id: 'expressive-9',
+    slug: 'fashion-pockets-looking-aside',
     name: 'Looking aside',
     category: 'Fashion',
     tile: 8,
     sheet: 'expressive-extra',
     prompt: 'Adult woman standing with hands in pockets and looking to the side, full body, fashion photography.',
-    title: 'Fashion Pose Reference: Standing with Hands in Pockets, Looking Aside',
+    title: 'Standing with Hands in Pockets, Looking Aside — Fashion Study',
     summary: 'A calm full-length stance with the body quiet and the head turned off toward one side.',
     paragraphs: [
       'Almost nothing happens in the body here and the head does the work. Hands in pockets keep the arms out of the composition, the stance is evenly weighted or only slightly shifted, and the face turns away so the figure is no longer addressing the viewer. The line of the body stays long and quiet.',
@@ -2018,6 +2053,8 @@ export const poses: readonly LibraryPose[] = POSES.map((entry) => ({
   prompt: entry.prompt,
   category: entry.category,
   series: seriesFor(entry),
+  searchTerms: [entry.summary, entry.alt, ...entry.tags],
+  thumbnailSource: `/poses/thumb/${entry.id}.webp`,
   ...poseCrop(entry.id),
 }));
 
@@ -2025,6 +2062,23 @@ export const poses: readonly LibraryPose[] = POSES.map((entry) => ({
 export const poseLibrary: ReadonlyMap<string, Pose> = new Map(POSES.map((entry) => [entry.id, entry]));
 
 export const POSE_BY_ID = poseLibrary;
+
+export const POSE_BY_SLUG: ReadonlyMap<string, Pose> = new Map(POSES.map((entry) => [entry.slug, entry]));
+
+/** Retired public slugs (currently the opaque ids) that must 308 to the descriptive URL. */
+export const POSE_SLUG_REDIRECTS: Readonly<Record<string, string>> = Object.fromEntries(
+  POSES.filter((entry) => entry.slug !== entry.id).map((entry) => [entry.id, entry.slug]),
+);
+
+/** If pathname is a retired pose URL, return the current /poses/... path; otherwise null. */
+export function posePathRedirect(pathname: string): string | null {
+  const match = pathname.match(/^\/poses\/([^/]+)\/?$/);
+  const raw = match?.[1];
+  if (!raw) return null;
+  const target = POSE_SLUG_REDIRECTS[raw];
+  if (!target || target === raw) return null;
+  return `/poses/${target}`;
+}
 
 export const POSE_CATEGORY_BY_SLUG: ReadonlyMap<string, PoseCategoryEntry> = new Map(POSE_CATEGORIES.map((entry) => [entry.slug, entry]));
 
@@ -2035,8 +2089,7 @@ export function posesInCategory(slug: PoseCategoryEntry['slug']): readonly Pose[
 }
 
 /**
- * Date of the last content change in this library (pose list, copy, or categories), as YYYY-MM-DD. Bump it whenever the
- * data above changes; the sitemap uses it as the lastmod for every pose-library-derived page, so the value stays
- * truthful instead of drifting with every deploy.
+ * Baseline date of the last library-wide content change, as YYYY-MM-DD. Page-specific edits use the sitemap's explicit
+ * overrides so an edit to one study does not change the reported modification date of every other page.
  */
-export const POSE_LIBRARY_LAST_MODIFIED = '2026-11-08';
+export const POSE_LIBRARY_LAST_MODIFIED = '2026-11-10';

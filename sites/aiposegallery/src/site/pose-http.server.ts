@@ -23,6 +23,33 @@ async function visibleStatus(env:PoseHttpEnv, job:Pick<Job,'id'|'status'>):Promi
   return job.status;
 }
 
+function poseFailureMessage(errorCode: Job['error_code']): string {
+  switch (errorCode) {
+    case 'multi_person_prompt_blocked':
+      return 'This request was blocked before generation. Use one person per image, then make a new request. It is a new billed request.';
+    case 'prompt_blocked':
+      return 'This request was blocked before generation. Adjust the prompt or image, then make a new request. It is a new billed request.';
+    case 'prompt_review_required':
+      return 'This request needs review before generation. Adjust the prompt or image, or contact support. It was not sent to the image model.';
+    case 'prompt_screening_unavailable':
+      return 'The safety check was unavailable, so this request was not sent to the image model. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.';
+    case 'quote_unavailable_or_over_budget':
+    case 'quote_expired_or_invalid':
+    case 'workflow_pre_submit_failed':
+      return 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.';
+    case 'upstream_content_rejected':
+      return 'The image model rejected this request after submission. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.';
+    case 'upstream_failed':
+      return 'The image model failed after this request was submitted. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.';
+    case 'upstream_cancelled':
+      return 'The image model cancelled this request after submission. This attempt may use a credit or one guest trial request. Check the task first; another generation will be billed separately.';
+    case 'submit_outcome_unknown':
+      return 'The request was submitted, but its outcome is uncertain. Do not start another generation yet. Check the task later; a new generation will be billed separately.';
+    default:
+      return 'Generation failed after submission or its outcome is uncertain. This attempt may use a credit. Check the task before starting a new billed generation.';
+  }
+}
+
 /** Only call for enabled pose routes, after binding and canonical origin checks. */
 export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Response> {
   const pathname=new URL(request.url).pathname;
@@ -51,7 +78,7 @@ export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Re
     return getPrivateImage(env.bucket,job.owner_id,job.output_key);
   }
   const status=await visibleStatus(env,job);
-  return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:'Generation failed. Please try again.'}:{})});
+  return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});
 }
 
 /** Recent pose results for the signed-in user; anonymous callers see nothing. */
@@ -67,7 +94,7 @@ async function listPoseJobs(request:Request,env:PoseHttpEnv):Promise<Response> {
       status,
       createdAt:row.created_at,
       ...(status==='succeeded'&&row.output_key?{resultUrl:`/api/pose/jobs/${row.id}/result`}:{}),
-      ...(status==='failed'?{error:'Generation failed. Please try again.'}:{}),
+      ...(status==='failed'?{error:poseFailureMessage(row.error_code)}:{}),
     });
   }
   return json({jobs});

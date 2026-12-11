@@ -1,0 +1,336 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PoseGeneratorPreview } from '../src/site/pose-generator-preview';
+import { maleLibraryPoses } from '../src/site/male-pose-references';
+import { upperBodyLibraryPoses } from '../src/site/upper-body-originals';
+import type { LibraryPose } from '../src/site/pose-generator-preview';
+
+const id = '01234567-89ab-4cde-8fab-0123456789ab';
+
+describe('interrupted generation requests', () => {
+  let renderer: ReactTestRenderer | undefined;
+  afterEach(async () => { if (renderer) await act(() => renderer!.unmount()); renderer = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  async function mount(saved: string | null, fetcher: typeof fetch, withPose = false, selected?: LibraryPose) {
+    let stored = saved;
+    const timers = new Map<number, { callback: () => void; delay: number }>();
+    let nextTimer = 0;
+    const gtag = vi.fn();
+    const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; }, removeItem: () => { stored = null; } };
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('sessionStorage', storage);
+    vi.stubGlobal('window', { gtag, setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; }, clearTimeout: (key: number) => timers.delete(key) });
+    vi.stubGlobal('fetch', fetcher);
+    await act(() => { renderer = create(createElement(PoseGeneratorPreview, { choice: withPose ? selected ?? maleLibraryPoses[0]! : null, onChoose: () => {}, library: [], apiMode: 'remote' })); });
+    const fire = async (delay: number) => {
+      const entry = [...timers].find(([, timer]) => timer.delay === delay);
+      expect(entry, `timer ${delay} ms`).toBeDefined();
+      timers.delete(entry![0]);
+      await act(async () => { entry![1].callback(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    };
+    return { app: renderer!, fire, getStored: () => stored, timers, gtag };
+  }
+
+  it('preserves the completed result when generating again with unchanged inputs', async () => {
+    const first = '01234567-89ab-4cde-8fab-0123456789ab';
+    const second = '11234567-89ab-4cde-8fab-0123456789ab';
+    let submitted = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/pose/session') return new Response(null, { status: 204 });
+      if (input === '/api/pose/jobs') return new Response(JSON.stringify({ id: ++submitted === 1 ? first : second, status: 'queued' }), { headers: { 'content-type': 'application/json' } });
+      if (input === `/api/pose/jobs/${first}`) return new Response(JSON.stringify({ id: first, status: 'succeeded', resultUrl: `/api/pose/jobs/${first}/result` }), { headers: { 'content-type': 'application/json' } });
+      if (input === `/api/pose/jobs/${first}/result`) return new Response('mock image', { headers: { 'content-type': 'image/png' } });
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    const { app, fire, gtag } = await mount(null, fetcher as typeof fetch);
+    const saved = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key) });
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    const generate = () => app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate');
+    await act(async () => { generate().props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await fire(2500);
+    expect(app.root.findAll((node) => node.type === 'button' && node.children.includes('Download image ↓'))).toHaveLength(1);
+    await act(() => app.root.find((node) => node.type === 'button' && node.children.includes('Try another pose')).props.onClick());
+    expect(gtag).toHaveBeenCalledWith('event', 'pose_continue_clicked');
+    expect(submitted).toBe(1);
+    await act(async () => { generate().props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const previous = app.root.find((node) => node.type === 'button' && node.children.includes('Download previous result ↓'));
+    expect(saved.get('aipose:remote-previous-result')).toBe(first);
+    const click = vi.fn();
+    vi.stubGlobal('document', { createElement: () => ({ click }) });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previous-result');
+    await act(async () => { previous.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain(`/api/pose/jobs/${first}/result`);
+    expect(click).toHaveBeenCalledOnce();
+    expect(submitted).toBe(2);
+    await act(() => renderer!.unmount()); renderer = undefined;
+    await act(() => { renderer = create(createElement(PoseGeneratorPreview, { choice: null, onChoose: () => {}, library: [], apiMode: 'remote' })); });
+    expect(renderer!.root.findAll((node) => node.type === 'button' && node.children.includes('Download previous result ↓'))).toHaveLength(1);
+  });
+
+  it('locks a failed input until the visitor changes it and never resubmits the old input', async () => {
+    const nextId = '11234567-89ab-4cde-8fab-0123456789ab';
+    let submitted = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === `/api/pose/jobs/${id}`) {
+        return Response.json({
+          id,
+          status: 'failed',
+          error: 'The image model rejected this request after submission. This attempt may use a credit.',
+        });
+      }
+      if (input === '/api/pose/session') return new Response(null, { status: 204 });
+      if (input === '/api/pose/jobs') {
+        submitted += 1;
+        return Response.json({ id: nextId, status: 'queued' });
+      }
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    const { app, fire, getStored } = await mount(JSON.stringify({ id, key: 'request-old' }), fetcher as typeof fetch);
+    const brief = () => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief'));
+    const generate = () => app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate');
+    await act(() => brief().props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await fire(2_500);
+
+    expect(generate().props.disabled).toBe(true);
+    expect(app.root.findAll((node) => node.children.join('').includes('Change your prompt, pose, or photo'))).toHaveLength(1);
+    expect(app.root.findAll((node) => node.children.join('').includes('for signed-in users it uses 1 credit'))).toHaveLength(1);
+    await act(async () => { generate().props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(submitted).toBe(0);
+    expect(getStored()).not.toBeNull();
+
+    await act(() => brief().props.onChange({ target: { value: 'A standing adult figure, arms relaxed' } }));
+    expect(generate().props.disabled).toBe(false);
+    expect(getStored()).toBeNull();
+    await act(async () => { generate().props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(submitted).toBe(1);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      `/api/pose/jobs/${id}`,
+      '/api/pose/session',
+      '/api/pose/jobs',
+    ]);
+    expect((fetcher.mock.calls[2]![1]!.headers as Record<string, string>)['Idempotency-Key']).not.toBe('request-old');
+  });
+
+  it('offers the unchanged Starter pack on an explicit trial limit, with no duplicate request', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? new Response(null, { status: 204 })
+      : Response.json({ status: 'trial_limit_reached', error: 'The daily trial limit has been reached.' }, { status: 429 }));
+    const { app, gtag, getStored } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(app.root.findAll((node) => node.type === 'button' && node.children.includes('Get 5 generations for $4.99'))).toHaveLength(1);
+    expect(gtag.mock.calls).toContainEqual(['event', 'pose_credit_offer_shown']);
+    expect(getStored()).toBeNull();
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+  });
+
+  it.each(upperBodyLibraryPoses)('prepares the whole $id image for a mocked generation request', async (pose) => {
+    vi.stubGlobal('Image', class { src = ''; decode = () => Promise.resolve(); });
+    const drawImage = vi.fn();
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }), toBlob: (callback: (blob: Blob) => void) => callback(new Blob(['mock image'], { type: 'image/png' })) };
+    vi.stubGlobal('document', { createElement: () => canvas });
+    const fetcher = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => input === '/api/pose/session'
+      ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ id, status: 'queued' }), { headers: { 'content-type': 'application/json' } }));
+    const { app } = await mount(null, fetcher as typeof fetch, true, pose);
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(canvas.width).toBe(pose.width);
+    expect(canvas.height).toBe(pose.height);
+    expect(drawImage).toHaveBeenCalledWith(expect.objectContaining({ src: pose.source }), 0, 0, pose.width, pose.height, 0, 0, pose.width, pose.height);
+    const submission = fetcher.mock.calls.find(([url]) => url === '/api/pose/jobs');
+    expect(submission).toBeDefined();
+    const input = submission![1]!.body as FormData;
+    expect(input.get('pose')).toBeInstanceOf(File);
+    expect(input.get('photo')).toBeNull();
+  });
+
+  it.each(['decode', 'canvas'] as const)('stops a stalled %s before starting a generation and ignores late completion', async (stalled) => {
+    let finishDecode!: () => void;
+    let finishBlob!: (blob: Blob | null) => void;
+    const decode = vi.fn(() => stalled === 'decode' ? new Promise<void>((resolve) => { finishDecode = resolve; }) : Promise.resolve());
+    vi.stubGlobal('Image', class { src = ''; decode = decode; });
+    const drawImage = vi.fn();
+    const toBlob = vi.fn((callback: (blob: Blob | null) => void) => { finishBlob = callback; });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage }), toBlob }) });
+    const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
+    const { app, fire, getStored, gtag } = await mount(null, fetcher as typeof fetch, true);
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(decode).toHaveBeenCalledTimes(1);
+    if (stalled === 'canvas') expect(toBlob).toHaveBeenCalledTimes(1);
+    await fire(20_000);
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_prepare_failed']]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(getStored()).toBeNull();
+    expect(app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.disabled).toBe(false);
+    expect(app.root.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('pose reference'))).toHaveLength(1);
+    await act(async () => { if (stalled === 'decode') finishDecode(); else finishBlob(new Blob(['image'], { type: 'image/png' })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher).not.toHaveBeenCalled();
+    if (stalled === 'decode') expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it('submits the prepared reference when decoding and conversion complete', async () => {
+    vi.stubGlobal('Image', class { src = ''; decode = () => Promise.resolve(); });
+    const drawImage = vi.fn();
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage }), toBlob: (callback: (blob: Blob) => void) => callback(new Blob(['pose image'], { type: 'image/png' })) }) });
+    const fetcher = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => input === '/api/pose/session'
+      ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ id, status: 'queued' }), { headers: { 'content-type': 'application/json' } }));
+    const { app, getStored, gtag } = await mount(null, fetcher as typeof fetch, true);
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(drawImage).toHaveBeenCalledOnce();
+    const pose = maleLibraryPoses[0]!;
+    expect(drawImage).toHaveBeenCalledWith(expect.objectContaining({ src: pose.source }), 0, 0, pose.width, pose.height, 0, 0, pose.width, pose.height);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/pose/session', '/api/pose/jobs']);
+    const form = fetcher.mock.calls[1]![1]!.body as FormData;
+    expect(await (form.get('pose') as Blob).text()).toBe('pose image');
+    expect(JSON.parse(getStored()!).id).toBe(id);
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_generation_attempted']]);
+  });
+
+  it('does not submit after the workspace unmounts while decoding', async () => {
+    let finishDecode!: () => void;
+    vi.stubGlobal('Image', class { src = ''; decode = () => new Promise<void>((resolve) => { finishDecode = resolve; }); });
+    const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
+    const { app, timers, gtag } = await mount(null, fetcher as typeof fetch, true);
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(() => { renderer!.unmount(); renderer = undefined; });
+    await act(async () => { finishDecode(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(timers.size).toBe(0);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started']]);
+  });
+
+  it('retries a hung status check for the same task and ignores a late response', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>((resolve) => { finish = resolve; }));
+    const { app, fire, getStored } = await mount(JSON.stringify({ id, key: 'request-key-1' }), fetcher as typeof fetch);
+    await fire(2_500);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await fire(20_000);
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(app.root.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('checking the same task'))).toHaveLength(1);
+    expect(JSON.parse(getStored()!)).toEqual({ id, key: 'request-key-1' });
+    await act(async () => { finish(new Response(JSON.stringify({ id, status: 'failed' }))); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(app.root.findAll((node) => node.children.includes('Generation failed'))).toHaveLength(0);
+    await fire(2_500);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}`, `/api/pose/jobs/${id}`]);
+  });
+
+  it('preserves the original key when submission times out and never starts a second generation', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      if (input === '/api/pose/session') return Promise.resolve(new Response(null, { status: 204 }));
+      if (input === '/api/pose/jobs') return new Promise<Response>((resolve) => { finish = resolve; });
+      if (input === '/api/pose/recover') return Promise.resolve(new Response(JSON.stringify({ id, status: 'queued' }), { headers: { 'content-type': 'application/json' } }));
+      throw new Error('Unexpected request');
+    });
+    const { app, fire, getStored, gtag } = await mount(null, fetcher as typeof fetch);
+    const textarea = app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief'));
+    await act(() => textarea.props.onChange({ target: { value: 'standing pose' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/pose/session', '/api/pose/jobs']);
+    const key = JSON.parse(getStored()!).key;
+    expect(key).toBeTruthy();
+    await fire(90_000);
+    expect(fetcher.mock.calls[1]![1]!.signal!.aborted).toBe(true);
+    expect(JSON.parse(getStored()!).key).toBe(key);
+    expect(app.root.findAll((node) => node.type === 'button' && node.children.includes('Check previous request'))).toHaveLength(1);
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.children.includes('Check previous request')).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/pose/session', '/api/pose/jobs', '/api/pose/recover']);
+    expect(fetcher.mock.calls[2]![1]!.headers).toEqual({ 'Idempotency-Key': key });
+    expect(JSON.parse(getStored()!)).toEqual({ id, key });
+    await act(async () => { finish(new Response(JSON.stringify({ error: 'late response' }), { status: 429 })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(getStored()!)).toEqual({ id, key });
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_generation_attempted']]);
+  });
+
+  it('does not submit a generation when session setup times out', async () => {
+    const fetcher = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => {}));
+    const { app, fire, getStored, gtag } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'standing pose' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/pose/session']);
+    await fire(20_000);
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(getStored()).toBeNull();
+    expect(app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.disabled).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_session_setup_failed']]);
+  });
+
+  it('records an initial 4xx response without sending the error or input to analytics', async () => {
+    const fetcher = vi.fn(async (url: RequestInfo | URL) => url === '/api/pose/session'
+      ? new Response(null, { status: 204 })
+      : new Response(JSON.stringify({ error: 'private details' }), { status: 429, headers: { 'content-type': 'application/json' } }));
+    const { app, gtag } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'private prompt' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_generation_attempted'], ['event', 'pose_request_4xx']]);
+  });
+
+  it('lets a visitor retry a hung recovery with the same saved key', async () => {
+    const fetcher = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => {}));
+    const { app, fire, getStored } = await mount(JSON.stringify({ key: 'request-key-1' }), fetcher as typeof fetch);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await fire(20_000);
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(JSON.parse(getStored()!)).toEqual({ key: 'request-key-1' });
+    const retry = app.root.find((node) => node.type === 'button' && node.children.includes('Check previous request'));
+    expect(retry.props.disabled).toBe(false);
+    await act(() => retry.props.onClick());
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/pose/recover', '/api/pose/recover']);
+    expect(fetcher.mock.calls[1]![1]!.headers).toEqual({ 'Idempotency-Key': 'request-key-1' });
+  });
+
+  it('also times out a stalled response body and aborts in-flight work when unmounted', async () => {
+    const fetcher = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve({ ok: true, status: 200, json: () => new Promise(() => {}) } as Response));
+    const { app, fire, getStored, timers } = await mount(JSON.stringify({ key: 'request-key-1' }), fetcher as typeof fetch);
+    await fire(20_000);
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(JSON.parse(getStored()!)).toEqual({ key: 'request-key-1' });
+    await act(() => app.root.find((node) => node.type === 'button' && node.children.includes('Check previous request')).props.onClick());
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => { renderer!.unmount(); renderer = undefined; await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls[1]![1]!.signal!.aborted).toBe(true);
+    expect(timers.size).toBe(0);
+    expect(JSON.parse(getStored()!)).toEqual({ key: 'request-key-1' });
+  });
+
+  it.each(['headers', 'body'] as const)('reports a stalled result download at the %s stage without creating a generation', async (stage) => {
+    let finish!: (value: Response | Blob) => void;
+    const pending = new Promise<Response | Blob>((resolve) => { finish = resolve; });
+    let attempts = 0;
+    const fetcher = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => ++attempts > 1
+      ? Promise.resolve(new Response(new Blob(['retry'], { type: 'image/png' })))
+      : stage === 'headers' ? pending as Promise<Response>
+        : Promise.resolve({ ok: true, blob: () => pending as Promise<Blob> } as Response));
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:download');
+    const click = vi.fn();
+    vi.stubGlobal('document', { createElement: () => ({ click }) });
+    const { app, fire } = await mount(id, fetcher as typeof fetch);
+    const download = app.root.find((node) => node.type === 'button' && node.children.includes('Download previous result ↓'));
+    await act(async () => { download.props.onClick(); await Promise.resolve(); });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`]);
+    await fire(60_000);
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(1);
+    await act(async () => { finish(stage === 'headers' ? new Response(new Blob(['image'])) : new Blob(['image'])); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(createUrl).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(click).toHaveBeenCalledOnce();
+    expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(0);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`, `/api/pose/jobs/${id}/result`]);
+  });
+});

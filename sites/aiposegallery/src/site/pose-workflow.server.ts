@@ -186,7 +186,9 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
     const job = await deps.client.getJob(row.upstream_job_id);
     if (job.id !== row.upstream_job_id) throw new Error('Pose upstream job mismatch');
     if (row.status === 'submitted' && (job.status === 'failed' || job.status === 'cancelled')) {
-      await move('submitted', 'failed', { errorCode: job.status === 'cancelled' ? 'upstream_cancelled' : 'upstream_failed' });
+      const errorCode = job.status === 'cancelled' ? 'upstream_cancelled'
+        : job.error?.code === 'YIR_CONTENT_REJECTED' ? 'upstream_content_rejected' : 'upstream_failed';
+      await move('submitted', 'failed', { errorCode });
       return (await rowFor(deps.db, id)).status;
     }
     if (job.status !== 'succeeded') return row.status;

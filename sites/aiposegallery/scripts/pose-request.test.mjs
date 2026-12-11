@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { parsePoseRequest } from '../src/site/pose-request.server.ts';
+import { validImageDimensions } from '../src/site/private-media.server.ts';
 
 const origin = 'https://aiposegallery.com';
 function request(form, actualOrigin = origin) {
@@ -28,4 +30,14 @@ test('enforces image type and a streaming request limit', async () => {
   const tooLarge = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(21 * 1024 * 1024)); controller.close(); } });
   const req = new Request(`${origin}/api/pose`, { method: 'POST', headers: { origin, 'content-type': 'multipart/form-data; boundary=x' }, body: tooLarge, duplex: 'half' });
   await assert.rejects(parsePoseRequest(req, origin), { status: 413 });
+});
+
+test('the bundled AI example photo passes server image and multipart validation', async () => {
+  const bytes = new Uint8Array(await readFile(new URL('../public/pose-edit-before.webp', import.meta.url)));
+  assert.ok(validImageDimensions(bytes, 'image/webp'));
+  const input = form();
+  input.set('photo', new File([bytes], 'ai-example.webp', { type: 'image/webp' }));
+  const parsed = await parsePoseRequest(request(input), origin);
+  assert.equal(parsed.files.photo.type, 'image/webp');
+  assert.deepEqual(new Uint8Array(await parsed.files.photo.arrayBuffer()), bytes);
 });

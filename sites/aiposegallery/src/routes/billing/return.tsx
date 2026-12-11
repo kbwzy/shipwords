@@ -2,6 +2,7 @@ import { safeRelativePath } from '@shipwords/core/http';
 import { useAccount, waitForOrder } from '@shipwords/core/react/account';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { trackPaymentConfirmed } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 
@@ -27,17 +28,28 @@ function ReturnPage() {
   const { refresh } = account;
 
   useEffect(() => {
-    if (!order) return;
+    if (!order) {
+      setState('pending');
+      return;
+    }
+    setState('checking');
+    let active = true;
+    let continueTimer: ReturnType<typeof setTimeout> | undefined;
     void waitForOrder(order)
       .catch(() => 'pending' as const)
       .then((status) => {
+        if (!active) return;
         setState(status);
-        // The order id is not sent with the event; reloading this page re-tracks the same order, which is rare, so dedupe by visitor.
         track(status === 'paid' ? 'payment_confirmed' : 'payment_pending');
         if (status !== 'paid') return;
+        trackPaymentConfirmed(order);
         void refresh();
-        setTimeout(() => window.location.assign(next), CONTINUE_DELAY_MS);
+        continueTimer = setTimeout(() => window.location.assign(next), CONTINUE_DELAY_MS);
       });
+    return () => {
+      active = false;
+      clearTimeout(continueTimer);
+    };
   }, [order, next, refresh]);
 
   const credits = state === 'paid' && account.data ? Math.max(0, account.data.balance.available) : null;

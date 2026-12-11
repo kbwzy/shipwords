@@ -1,0 +1,1191 @@
+{
+  "poses": [
+    {
+      "id": "look-over-shoulder",
+      "slug": "look-over-shoulder",
+      "name": "Look over shoulder",
+      "category": "Fashion",
+      "title": "Look Over the Shoulder — Fashion Study",
+      "summary": "A three-quarter stance with the face turned past the shoulder, so the gaze and the chest point in different directions.",
+      "alt": "AI-generated fashion pose reference: adult woman in a three-quarter stance looking over her shoulder with one hand on her hip, full body.",
+      "tags": [
+        "fashion",
+        "over-the-shoulder",
+        "three-quarter view",
+        "attitude"
+      ],
+      "source": "/poses/look-over-shoulder.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-seated",
+      "slug": "fashion-seated",
+      "name": "Seated fashion pose",
+      "category": "Fashion",
+      "title": "Seated on a Stool with Crossed Legs — Fashion Study",
+      "summary": "A seated editorial pose where crossed legs shorten the silhouette and throw the torso onto one hip.",
+      "alt": "AI-generated fashion pose reference: adult woman seated on a stool with crossed legs, full body.",
+      "tags": [
+        "fashion",
+        "seated",
+        "stool",
+        "crossed legs"
+      ],
+      "source": "/poses/fashion-seated.webp",
+      "isFemale": true
+    },
+    {
+      "id": "arm-raised",
+      "slug": "arm-raised",
+      "name": "Arm raised",
+      "category": "Fashion",
+      "title": "Standing with One Arm Raised — Fashion Study",
+      "summary": "A standing pose with one arm lifted overhead, opening the ribcage and lengthening one side of the torso.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with one arm raised overhead and her weight shifted onto one leg, full body.",
+      "tags": [
+        "fashion",
+        "arm raised",
+        "reaching up",
+        "standing",
+        "asymmetry"
+      ],
+      "source": "/poses/arm-raised.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-walk",
+      "slug": "fashion-walk",
+      "name": "Fashion walk",
+      "category": "Fashion",
+      "title": "Walking in Profile — Fashion Study",
+      "summary": "A true side view of a walking figure, with the stride line and the body counter-lean reading as one arc.",
+      "alt": "AI-generated fashion pose reference: adult woman walking in profile, full body, editorial presentation.",
+      "tags": [
+        "fashion",
+        "walking",
+        "profile",
+        "stride"
+      ],
+      "source": "/poses/fashion-walk.webp",
+      "isFemale": true
+    },
+    {
+      "id": "mountain-pose",
+      "slug": "mountain-pose",
+      "name": "Mountain pose",
+      "category": "Standing",
+      "title": "Neutral Pose Reference for Drawing: Front Stance",
+      "summary": "A symmetrical, front-facing standing study with the feet together and the arms hanging quietly at the sides.",
+      "alt": "AI-generated standing pose reference: adult woman standing upright facing the camera with feet together and arms at her sides, full body.",
+      "tags": [
+        "standing",
+        "front view",
+        "symmetrical",
+        "neutral"
+      ],
+      "source": "/poses/mountain-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "tree-pose",
+      "slug": "tree-pose",
+      "name": "Tree pose",
+      "category": "Balancing",
+      "title": "Balance Pose Reference: Single-Leg Standing with Hands at the Chest",
+      "summary": "A front-facing balance with one knee turned outward, the raised foot near the standing leg and palms together at the chest.",
+      "alt": "AI-generated balance pose reference: adult woman standing on one leg with the other knee turned outward, raised foot near the standing leg and hands joined at the chest.",
+      "tags": [
+        "balancing",
+        "front view",
+        "single leg",
+        "hands at chest"
+      ],
+      "source": "/poses/tree-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "warrior-two",
+      "slug": "warrior-two",
+      "name": "Warrior II",
+      "category": "Standing",
+      "title": "Warrior II Pose Reference for Drawing: Wide Stance",
+      "summary": "A wide lunge with both arms stretched horizontally, one arm forward and one back, giving a long cross-body line.",
+      "alt": "AI-generated standing pose reference: adult woman in a wide stance with a bent front knee and both arms extended sideways, head turned to the side.",
+      "tags": [
+        "standing",
+        "wide stance",
+        "arms extended",
+        "head turned"
+      ],
+      "source": "/poses/warrior-two.webp",
+      "isFemale": true
+    },
+    {
+      "id": "triangle-pose",
+      "slug": "triangle-pose",
+      "name": "Triangle pose",
+      "category": "Standing",
+      "title": "Triangle Pose Reference for Drawing: Side Lean",
+      "summary": "A wide stance with the torso angled over one leg, one hand near the shin and the other arm raised.",
+      "alt": "AI-generated standing pose reference: adult woman in a wide stance with her torso angled to the side and one arm reaching upward, full body.",
+      "tags": [
+        "standing",
+        "wide stance",
+        "side bend",
+        "long line"
+      ],
+      "source": "/poses/triangle-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "downward-dog",
+      "slug": "downward-dog",
+      "name": "Downward-facing dog",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Inverted V with Hips Lifted",
+      "summary": "An inverted V with hands and feet on the ground, hips at the apex and the spine forming a long diagonal.",
+      "alt": "AI-generated floor pose reference: adult woman with hands and feet on the floor and hips lifted into an inverted V, full body, side view.",
+      "tags": [
+        "floor",
+        "inverted",
+        "side view",
+        "gesture study"
+      ],
+      "source": "/poses/downward-dog.webp",
+      "isFemale": true
+    },
+    {
+      "id": "seated-forward-fold",
+      "slug": "seated-forward-fold",
+      "name": "Seated forward fold",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Seated Fold with Legs Extended",
+      "summary": "A seated figure with both legs stretched forward and the torso folded down over them.",
+      "alt": "AI-generated floor pose reference: adult woman seated with legs extended and folding forward over her legs, full body, side view.",
+      "tags": [
+        "floor",
+        "seated",
+        "folded",
+        "compression"
+      ],
+      "source": "/poses/seated-forward-fold.webp",
+      "isFemale": true
+    },
+    {
+      "id": "bridge-pose",
+      "slug": "bridge-pose",
+      "name": "Bridge pose",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Reclining Figure with Hips Raised",
+      "summary": "A back-lying figure with knees bent and hips lifted, forming an arch with two clear contact points.",
+      "alt": "AI-generated floor pose reference: adult woman lying on her back with knees bent, feet on the floor and hips raised, full body, side view.",
+      "tags": [
+        "floor",
+        "reclining",
+        "arch",
+        "side view"
+      ],
+      "source": "/poses/bridge-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "low-lunge",
+      "slug": "low-lunge",
+      "name": "Low lunge",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Kneeling Lunge with Arms Raised",
+      "summary": "A long kneeling lunge, one knee on the floor and one foot forward, with both arms lifted overhead.",
+      "alt": "AI-generated floor pose reference: adult woman in a kneeling lunge with one knee on the floor, the front knee bent and both arms raised, full body, side view.",
+      "tags": [
+        "floor",
+        "lunge",
+        "kneeling",
+        "arms raised"
+      ],
+      "source": "/poses/low-lunge.webp",
+      "isFemale": true
+    },
+    {
+      "id": "dancer-pose",
+      "slug": "dancer-pose",
+      "name": "Dancer pose",
+      "category": "Balancing",
+      "title": "Balance Pose Reference: Single-Leg Hold with the Back Foot Caught",
+      "summary": "A forward-leaning balance on one leg, with the other foot held behind and the free arm stretched ahead.",
+      "alt": "AI-generated balance pose reference: adult woman balancing on one leg with the other foot held behind her and one arm reaching forward, full body, side view.",
+      "tags": [
+        "balancing",
+        "single leg",
+        "arc",
+        "side view"
+      ],
+      "source": "/poses/dancer-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "neutral-stance",
+      "slug": "neutral-stance",
+      "name": "Neutral stance",
+      "category": "Standing",
+      "title": "Standing Pose Reference: Neutral Front Stance",
+      "summary": "A plain front-facing figure study with the feet slightly apart and no gesture in the arms.",
+      "alt": "AI-generated standing pose reference: neutral full-body figure facing the camera in a plain stance, front view.",
+      "tags": [
+        "standing",
+        "front view",
+        "neutral",
+        "proportions"
+      ],
+      "source": "/poses/neutral-stance.webp",
+      "isFemale": false
+    },
+    {
+      "id": "weight-shift",
+      "slug": "weight-shift",
+      "name": "Weight shift",
+      "category": "Standing",
+      "title": "Standing Pose Reference: Weight Shifted onto One Leg",
+      "summary": "A front-view standing figure with one knee bent outward and its heel raised.",
+      "alt": "AI-generated standing pose reference: full-body figure facing forward with one knee bent outward and its heel raised.",
+      "tags": [
+        "standing",
+        "weight shift",
+        "contrapposto",
+        "front view"
+      ],
+      "source": "/poses/weight-shift.webp",
+      "isFemale": false
+    },
+    {
+      "id": "walking",
+      "slug": "walking",
+      "name": "Walking",
+      "category": "Action",
+      "title": "Action Pose Reference: Walking, Three-Quarter View",
+      "summary": "A figure stepping forward, with one leg crossing ahead, the rear heel raised and arms relaxed at the sides.",
+      "alt": "AI-generated action pose reference: a clothed figure stepping forward, one leg crossing ahead and the rear heel raised.",
+      "tags": [
+        "action",
+        "walking",
+        "three-quarter view",
+        "stride"
+      ],
+      "source": "/poses/walking.webp",
+      "isFemale": false
+    },
+    {
+      "id": "seated-crossed",
+      "slug": "seated-crossed",
+      "name": "Seated on a stool",
+      "category": "Seated",
+      "title": "Stool Seat with Crossed Legs, Three-Quarter View — Seated Study",
+      "summary": "A torso-and-legs study on a stool, seen from three-quarter front with one leg crossed over the other.",
+      "alt": "AI-generated seated pose reference: full-body figure sitting on a stool with crossed legs, three-quarter view.",
+      "tags": [
+        "seated",
+        "stool",
+        "crossed legs",
+        "three-quarter view"
+      ],
+      "source": "/poses/seated-crossed.webp",
+      "isFemale": false
+    },
+    {
+      "id": "leaning",
+      "slug": "leaning",
+      "name": "Leaning against a wall",
+      "category": "Standing",
+      "title": "Standing Pose Reference: Figure Leaning on a Wall",
+      "summary": "A relaxed standing figure with crossed arms and crossed ankles, resting part of its weight against a vertical surface.",
+      "alt": "AI-generated standing pose reference: full-body figure leaning against a wall with crossed arms and crossed ankles.",
+      "tags": [
+        "standing",
+        "leaning",
+        "crossed arms",
+        "relaxed"
+      ],
+      "source": "/poses/leaning.webp",
+      "isFemale": false
+    },
+    {
+      "id": "crouching",
+      "slug": "crouching",
+      "name": "Crouching",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Deep Crouch, Three-Quarter View",
+      "summary": "A compact crouched figure with knees folded fully and the arms brought in front of the torso.",
+      "alt": "AI-generated floor pose reference: full-body figure crouching with arms resting in front, three-quarter view.",
+      "tags": [
+        "floor",
+        "crouch",
+        "compressed",
+        "three-quarter view"
+      ],
+      "source": "/poses/crouching.webp",
+      "isFemale": false
+    },
+    {
+      "id": "running",
+      "slug": "running",
+      "name": "Running",
+      "category": "Action",
+      "title": "Action Pose Reference: Running, Side View",
+      "summary": "A side-view running figure in full stride, legs opposed and the torso pitched forward over the lead foot.",
+      "alt": "AI-generated action pose reference: full-body figure running in side view with legs opposed and torso pitched forward.",
+      "tags": [
+        "action",
+        "running",
+        "dynamic",
+        "side view",
+        "line of action"
+      ],
+      "source": "/poses/running.webp",
+      "isFemale": false
+    },
+    {
+      "id": "overhead-stretch",
+      "slug": "overhead-stretch",
+      "name": "Overhead stretch",
+      "category": "Standing",
+      "title": "Standing Pose Reference: Standing with Arms Extended Overhead",
+      "summary": "A front-facing figure with both arms reaching straight above the head, stretching the torso into a narrow column.",
+      "alt": "AI-generated standing pose reference: full-body figure standing facing the camera with both arms extended overhead, front view.",
+      "tags": [
+        "standing",
+        "overhead",
+        "reaching up",
+        "front view",
+        "stretch"
+      ],
+      "source": "/poses/overhead-stretch.webp",
+      "isFemale": false
+    },
+    {
+      "id": "side-lunge",
+      "slug": "side-lunge",
+      "name": "Side lunge",
+      "category": "Action",
+      "title": "Action Pose Reference: Wide Lateral Lunge, Front View",
+      "summary": "A front-view lunge with one leg bent and the other extended, giving a wide, low, ground-hugging shape.",
+      "alt": "AI-generated action pose reference: full-body figure in a wide lateral lunge, front view, one knee bent and the other leg extended.",
+      "tags": [
+        "action",
+        "lunge",
+        "wide base",
+        "front view"
+      ],
+      "source": "/poses/side-lunge.webp",
+      "isFemale": false
+    },
+    {
+      "id": "chair-upright",
+      "slug": "chair-upright",
+      "name": "Sitting upright",
+      "category": "Seated",
+      "title": "Upright on a Chair, Hands on Knees — Seated Drawing Study",
+      "summary": "A square seated figure on a chair, hands resting on the knees and both feet flat.",
+      "alt": "AI-generated seated pose reference: adult woman sitting upright on a chair with her hands on her knees, front view, full body.",
+      "tags": [
+        "seated",
+        "chair",
+        "front view",
+        "hands on knees"
+      ],
+      "source": "/poses/chair-upright.webp",
+      "isFemale": true
+    },
+    {
+      "id": "chair-lean-forward",
+      "slug": "chair-lean-forward",
+      "name": "Leaning forward",
+      "category": "Seated",
+      "title": "Forward Lean with Elbows on Knees — Seated Drawing Study",
+      "summary": "A seated figure pitched forward off the chair back, elbows planted on the knees and the chest brought low.",
+      "alt": "AI-generated seated pose reference: adult woman sitting on a chair and leaning forward with her elbows on her knees, front view.",
+      "tags": [
+        "seated",
+        "chair",
+        "forward lean",
+        "attention"
+      ],
+      "source": "/poses/chair-lean-forward.webp",
+      "isFemale": true
+    },
+    {
+      "id": "stool-crossed-leg",
+      "slug": "stool-crossed-leg",
+      "name": "Sideways on a stool",
+      "category": "Seated",
+      "title": "Sideways on a Stool with Crossed Legs — Seated Drawing Study",
+      "summary": "A three-quarter seated study with the body turned to the side of the seat and both legs angled away.",
+      "alt": "AI-generated seated pose reference: adult woman sitting sideways on a stool with crossed legs, three-quarter view.",
+      "tags": [
+        "seated",
+        "stool",
+        "rotation",
+        "three-quarter view"
+      ],
+      "source": "/poses/stool-crossed-leg.webp",
+      "isFemale": true
+    },
+    {
+      "id": "floor-knees-bent",
+      "slug": "floor-knees-bent",
+      "name": "Seated with knees bent",
+      "category": "Seated",
+      "title": "Floor Seat with Head on One Hand — Seated Drawing Study",
+      "summary": "A low seated figure with knees drawn up and the head propped on one hand, elbows supported by the thigh.",
+      "alt": "AI-generated seated pose reference: adult woman sitting on the floor with knees bent and her head resting on one hand.",
+      "tags": [
+        "seated",
+        "floor",
+        "head on hand",
+        "low"
+      ],
+      "source": "/poses/floor-knees-bent.webp",
+      "isFemale": true
+    },
+    {
+      "id": "cross-legged-floor",
+      "slug": "cross-legged-floor",
+      "name": "Cross-legged on the floor",
+      "category": "Seated",
+      "title": "Cross-Legged on the Floor, Front View — Seated Drawing Study",
+      "summary": "A front-facing floor seat with both legs folded in and the hands reaching down to the feet.",
+      "alt": "AI-generated seated pose reference: adult woman sitting cross-legged on the floor with her hands at her feet, front view.",
+      "tags": [
+        "seated",
+        "floor",
+        "cross-legged",
+        "front view"
+      ],
+      "source": "/poses/cross-legged-floor.webp",
+      "isFemale": true
+    },
+    {
+      "id": "kneeling-upright",
+      "slug": "kneeling-upright",
+      "name": "Kneeling upright",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Upright Kneel with Hands on Thighs",
+      "summary": "A front-view figure kneeling on both shins with the torso vertical and the hands resting on the thighs.",
+      "alt": "AI-generated floor pose reference: adult woman kneeling upright with her hands on her thighs, front view.",
+      "tags": [
+        "floor",
+        "kneeling",
+        "front view",
+        "formal"
+      ],
+      "source": "/poses/kneeling-upright.webp",
+      "isFemale": true
+    },
+    {
+      "id": "side-recline",
+      "slug": "side-recline",
+      "name": "Side recline",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Side-Lying with Head Propped on One Hand",
+      "summary": "A long horizontal figure resting on one hip, head supported by a hand and the free arm falling forward.",
+      "alt": "AI-generated floor pose reference: adult woman lying on her side with her head supported by one hand, full body.",
+      "tags": [
+        "floor",
+        "reclining",
+        "horizontal",
+        "head supported"
+      ],
+      "source": "/poses/side-recline.webp",
+      "isFemale": true
+    },
+    {
+      "id": "reclined-knees-bent",
+      "slug": "reclined-knees-bent",
+      "name": "Reclined with knees bent",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Lying on the Back with Knees Bent",
+      "summary": "A back-lying figure with both knees raised and feet planted, giving a low repeated-angle shape.",
+      "alt": "AI-generated floor pose reference: adult woman lying on her back with knees bent and feet on the floor, full body, side view.",
+      "tags": [
+        "floor",
+        "reclining",
+        "knees bent",
+        "side view"
+      ],
+      "source": "/poses/reclined-knees-bent.webp",
+      "isFemale": true
+    },
+    {
+      "id": "one-knee-down",
+      "slug": "one-knee-down",
+      "name": "One knee down",
+      "category": "Floor poses",
+      "title": "Floor Pose Reference: Kneel with One Knee Down, Front View",
+      "summary": "A front-facing half kneel, one knee grounded and one knee raised, with the hands resting on the thighs.",
+      "alt": "AI-generated floor pose reference: adult woman kneeling on one knee with the other knee raised and her hands on her legs, front view.",
+      "tags": [
+        "floor",
+        "kneeling",
+        "asymmetric",
+        "front view"
+      ],
+      "source": "/poses/one-knee-down.webp",
+      "isFemale": true
+    },
+    {
+      "id": "raised-knee-balance",
+      "slug": "raised-knee-balance",
+      "name": "Raised knee balance",
+      "category": "Balancing",
+      "title": "Balance Pose Reference: Single-Leg Stand with a Raised Knee",
+      "summary": "A standing balance with one knee lifted high in front, body upright and weight fully on the support foot.",
+      "alt": "AI-generated balance pose reference: adult woman standing on one leg with the other knee raised in front, three-quarter view.",
+      "tags": [
+        "balancing",
+        "single leg",
+        "raised knee",
+        "three-quarter view"
+      ],
+      "source": "/poses/raised-knee-balance.webp",
+      "isFemale": true
+    },
+    {
+      "id": "airplane-balance",
+      "slug": "airplane-balance",
+      "name": "Airplane balance",
+      "category": "Balancing",
+      "title": "Balance Pose Reference: Forward Lean with Arms Out and One Leg Lifted",
+      "summary": "A horizontal flight shape: the torso pitches forward, the arms open sideways and the lifted leg extends behind.",
+      "alt": "AI-generated balance pose reference: adult woman balancing on one leg with her torso leaning forward, arms extended sideways and the other leg lifted behind.",
+      "tags": [
+        "balancing",
+        "counterweight",
+        "horizontal",
+        "arms out"
+      ],
+      "source": "/poses/airplane-balance.webp",
+      "isFemale": true
+    },
+    {
+      "id": "standing-leg-hold",
+      "slug": "standing-leg-hold",
+      "name": "Standing leg hold",
+      "category": "Balancing",
+      "title": "Balance Pose Reference: Standing Hold of the Back Foot",
+      "summary": "A single-leg balance with one hand catching the back foot, the knee bent and the torso nearly upright.",
+      "alt": "AI-generated balance pose reference: adult woman standing on one leg and holding the other foot behind her with one hand.",
+      "tags": [
+        "balancing",
+        "single leg",
+        "foot hold",
+        "back view"
+      ],
+      "source": "/poses/standing-leg-hold.webp",
+      "isFemale": true
+    },
+    {
+      "id": "walking-step",
+      "slug": "walking-step",
+      "name": "Walking step",
+      "category": "Action",
+      "title": "Action Pose Reference: Natural Walk in Side View",
+      "summary": "A relaxed side-view stride with the arms swinging naturally and the shoulders level.",
+      "alt": "AI-generated action pose reference: adult woman walking in a natural stride, full body, side view.",
+      "tags": [
+        "action",
+        "walking",
+        "side view",
+        "neutral"
+      ],
+      "source": "/poses/walking-step.webp",
+      "isFemale": true
+    },
+    {
+      "id": "running-stride",
+      "slug": "running-stride",
+      "name": "Running stride",
+      "category": "Action",
+      "title": "Action Pose Reference: Running with Bent Arms, Three-Quarter View",
+      "summary": "A three-quarter running figure with the elbows held bent and the legs driving in opposition.",
+      "alt": "AI-generated action pose reference: adult woman running with bent arms, full body, three-quarter view.",
+      "tags": [
+        "action",
+        "running",
+        "dynamic",
+        "three-quarter view",
+        "bent arms"
+      ],
+      "source": "/poses/running-stride.webp",
+      "isFemale": true
+    },
+    {
+      "id": "reaching-forward",
+      "slug": "reaching-forward",
+      "name": "Reaching forward",
+      "category": "Action",
+      "title": "Action Pose Reference: Leaning Forward with Both Arms Reaching",
+      "summary": "A figure pitched forward with both arms extended ahead, upper body and hands leading the pose.",
+      "alt": "AI-generated action pose reference: adult woman leaning forward and reaching ahead with both arms, full body.",
+      "tags": [
+        "action",
+        "reach",
+        "lean",
+        "intent"
+      ],
+      "source": "/poses/reaching-forward.webp",
+      "isFemale": true
+    },
+    {
+      "id": "wide-hands-on-hips",
+      "slug": "wide-hands-on-hips",
+      "name": "Wide stance",
+      "category": "Standing",
+      "title": "Standing Pose Reference: Wide Stance with Hands on Hips",
+      "summary": "A broad, planted stance with both hands on the hips and the elbows flared outward.",
+      "alt": "AI-generated standing pose reference: adult woman standing with her feet wide apart and both hands on her hips, full body.",
+      "tags": [
+        "standing",
+        "wide stance",
+        "hands on hips",
+        "assertive"
+      ],
+      "source": "/poses/wide-hands-on-hips.webp",
+      "isFemale": true
+    },
+    {
+      "id": "standing-arms-crossed",
+      "slug": "standing-arms-crossed",
+      "name": "Arms crossed",
+      "category": "Standing",
+      "title": "Crossed Arms Pose Reference for Drawing: Shifted Weight",
+      "summary": "A front-view standing figure with folded arms and the pelvis tilted onto one leg.",
+      "alt": "AI-generated standing pose reference: adult woman standing with her arms crossed and her weight shifted onto one leg, front view.",
+      "tags": [
+        "standing",
+        "crossed arms",
+        "closed",
+        "front view"
+      ],
+      "source": "/poses/standing-arms-crossed.webp",
+      "isFemale": true
+    },
+    {
+      "id": "standing-t-pose",
+      "slug": "standing-t-pose",
+      "name": "Arms extended",
+      "category": "Standing",
+      "title": "T-Pose Reference for Drawing: Arms Extended",
+      "summary": "A front-facing figure with both arms held out to the sides, creating an open cross shape.",
+      "alt": "AI-generated standing pose reference: adult woman standing facing the camera with both arms extended sideways, full body.",
+      "tags": [
+        "standing",
+        "arms out",
+        "front view",
+        "proportions"
+      ],
+      "source": "/poses/standing-t-pose.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-hands-in-pockets",
+      "slug": "fashion-hands-in-pockets",
+      "name": "Hands in pockets",
+      "category": "Fashion",
+      "title": "Standing with Hands in Pockets — Fashion Study",
+      "summary": "A front-facing standing figure with both hands tucked into pockets and arms close to the body.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with both hands in her pockets, front view, full body.",
+      "tags": [
+        "fashion",
+        "hands in pockets",
+        "casual",
+        "front view"
+      ],
+      "source": "/poses/fashion-hands-in-pockets.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-chair-lean",
+      "slug": "fashion-chair-lean",
+      "name": "Relaxed chair pose",
+      "category": "Fashion",
+      "title": "Seated Chair Lean with a Hand at the Face — Fashion Study",
+      "summary": "A seated editorial study leaning off the chair, one elbow supported and one hand near the face.",
+      "alt": "AI-generated fashion pose reference: adult woman sitting on a chair and leaning forward with one hand at her face, full body.",
+      "tags": [
+        "fashion",
+        "seated",
+        "hand at face",
+        "editorial"
+      ],
+      "source": "/poses/fashion-chair-lean.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-hand-on-hip",
+      "slug": "fashion-hand-on-hip",
+      "name": "Hand on hip",
+      "category": "Fashion",
+      "title": "One Hand on the Hip — Fashion Study",
+      "summary": "An asymmetric standing pose with one hand on the hip and a slight bend in one knee.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with one hand on her hip and her weight shifted, full body.",
+      "tags": [
+        "fashion",
+        "hand on hip",
+        "asymmetric",
+        "standing"
+      ],
+      "source": "/poses/fashion-hand-on-hip.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-turn-back",
+      "slug": "fashion-turn-back",
+      "name": "Turned away",
+      "category": "Fashion",
+      "title": "Turning Away with a Glance Back — Fashion Study",
+      "summary": "A figure rotated mostly away from the camera, with the head turned back over one shoulder.",
+      "alt": "AI-generated fashion pose reference: adult woman turned away from the camera and looking back over her shoulder, full body.",
+      "tags": [
+        "fashion",
+        "back view",
+        "turn",
+        "glance"
+      ],
+      "source": "/poses/fashion-turn-back.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-folded-arms",
+      "slug": "fashion-folded-arms",
+      "name": "Folded arms",
+      "category": "Fashion",
+      "title": "Straight Front Stance with Folded Arms — Fashion Study",
+      "summary": "A squared-up front-facing figure with folded arms and an even stance, dead center to the camera.",
+      "alt": "AI-generated fashion pose reference: adult woman standing facing the camera with folded arms, front view, full body.",
+      "tags": [
+        "fashion",
+        "folded arms",
+        "frontal",
+        "tailoring"
+      ],
+      "source": "/poses/fashion-folded-arms.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-walking-look-back",
+      "slug": "fashion-walking-look-back",
+      "name": "Walking look back",
+      "category": "Fashion",
+      "title": "Walking Away with a Glance Back — Fashion Study",
+      "summary": "A walking figure in motion with the head turned back over the shoulder and a bag hanging from one arm.",
+      "alt": "AI-generated fashion pose reference: adult woman walking and glancing back over her shoulder while carrying a handbag, full body.",
+      "tags": [
+        "fashion",
+        "walking",
+        "glance back",
+        "prop"
+      ],
+      "source": "/poses/fashion-walking-look-back.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-casual-stance",
+      "slug": "fashion-casual-stance",
+      "name": "Casual stance",
+      "category": "Fashion",
+      "title": "Casual Relaxed Stance — Fashion Study",
+      "summary": "A loose standing pose with both hands in pockets, one hip dropped and the shoulders slightly uneven.",
+      "alt": "AI-generated fashion pose reference: adult woman standing casually with both hands in her pockets, full body.",
+      "tags": [
+        "fashion",
+        "casual",
+        "relaxed",
+        "standing"
+      ],
+      "source": "/poses/fashion-casual-stance.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-crossed-ankles",
+      "slug": "fashion-crossed-ankles",
+      "name": "Crossed ankles",
+      "category": "Fashion",
+      "title": "Standing with Ankles Crossed — Fashion Study",
+      "summary": "A narrow standing figure with the ankles crossed and the hands out of sight in pockets.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with her ankles crossed and her hands in her pockets, full body.",
+      "tags": [
+        "fashion",
+        "crossed ankles",
+        "narrow base",
+        "poised"
+      ],
+      "source": "/poses/fashion-crossed-ankles.webp",
+      "isFemale": true
+    },
+    {
+      "id": "fashion-adjust-hair",
+      "slug": "fashion-adjust-hair",
+      "name": "Adjusting hair",
+      "category": "Fashion",
+      "title": "Standing with a Hand in the Hair — Fashion Study",
+      "summary": "A standing figure with one arm raised to the hair, elbow out and the head tilted into the gesture.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with one hand raised to adjust her hair, full body.",
+      "tags": [
+        "fashion",
+        "hand in hair",
+        "gesture",
+        "asymmetric"
+      ],
+      "source": "/poses/fashion-adjust-hair.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-1",
+      "slug": "chin-on-hand",
+      "name": "Chin on hand",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing with a Hand at the Chin",
+      "summary": "A full-body standing figure touches her chin, with the other arm folded across the torso.",
+      "alt": "AI-generated full-body pose reference: adult woman standing with one hand at her chin and the other arm across her torso.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "chin on hand",
+        "forward facing"
+      ],
+      "source": "/poses/upper-1.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-2",
+      "slug": "upper-over-shoulder",
+      "name": "Over the shoulder",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing and Looking Over the Shoulder",
+      "summary": "A full-body figure turns away while looking back over one shoulder, with both arms lowered.",
+      "alt": "AI-generated full-body pose reference: adult woman standing turned away and looking back over one shoulder, with arms lowered.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "over-the-shoulder",
+        "neck"
+      ],
+      "source": "/poses/upper-2.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-3",
+      "slug": "upper-arm-over-head",
+      "name": "Arm over head",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing with One Arm over the Head",
+      "summary": "A full-body figure crosses her legs and curves one raised arm over the head.",
+      "alt": "AI-generated full-body pose reference: adult woman standing with crossed legs and one arm curved over her head.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "arm raised",
+        "shoulder"
+      ],
+      "source": "/poses/upper-3.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-4",
+      "slug": "profile-portrait",
+      "name": "Side profile",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing Figure with Head Turned to the Side",
+      "summary": "A full-body standing figure turns her head to the side while the torso faces mostly forward.",
+      "alt": "AI-generated full-body pose reference: adult woman standing with her torso facing forward and her head turned to the side.",
+      "tags": [
+        "upper body",
+        "profile",
+        "head study",
+        "neck"
+      ],
+      "source": "/poses/upper-4.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-5",
+      "slug": "hand-on-cheek",
+      "name": "Hand on cheek",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing with a Hand at the Cheek",
+      "summary": "A full-body standing figure tilts her head toward one hand while the other arm crosses her torso.",
+      "alt": "AI-generated full-body pose reference: adult woman standing with one hand at her cheek and the opposite arm across her torso.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "cheek on hand",
+        "head tilt"
+      ],
+      "source": "/poses/upper-5.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-6",
+      "slug": "upper-folded-arms",
+      "name": "Standing with folded arms",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing Front View with Folded Arms",
+      "summary": "A full-body front-facing figure stands with folded arms and feet set slightly apart.",
+      "alt": "AI-generated full-body pose reference: adult woman facing forward with folded arms and feet apart.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "folded arms",
+        "frontal"
+      ],
+      "source": "/poses/upper-6.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-7",
+      "slug": "upper-gaze-aside",
+      "name": "Looking to the side",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing with the Head Turned Aside",
+      "summary": "A full-body standing figure turns her head aside while the shoulders remain mostly frontal.",
+      "alt": "AI-generated full-body pose reference: adult woman standing with arms lowered and her head turned to the side.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "gaze",
+        "head turn"
+      ],
+      "source": "/poses/upper-7.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-8",
+      "slug": "clasped-hands-portrait",
+      "name": "Hands clasped",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing and Looking Down with Hands Joined",
+      "summary": "A full-body figure looks down with hands joined low in front of the pelvis.",
+      "alt": "AI-generated full-body pose reference: adult woman standing and looking down with her hands joined low in front.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "looking down",
+        "clasped hands"
+      ],
+      "source": "/poses/upper-8.webp",
+      "isFemale": true
+    },
+    {
+      "id": "upper-9",
+      "slug": "forward-leaning-portrait",
+      "name": "Forward lean, hands on knees",
+      "category": "Upper body",
+      "title": "Upper Body Pose Reference: Standing Figure Leaning Forward with Hands on Knees",
+      "summary": "A full-body figure leans forward with hands resting near the knees and looks toward the viewer.",
+      "alt": "AI-generated full-body pose reference: adult woman leaning forward with hands near her knees, facing the camera.",
+      "tags": [
+        "upper body",
+        "portrait",
+        "leaning in",
+        "direct gaze"
+      ],
+      "source": "/poses/upper-9.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-1",
+      "slug": "fashion-hand-to-hair",
+      "name": "Hand to hair",
+      "category": "Fashion",
+      "title": "Full-Length Pose with a Hand Raised to the Hair — Fashion Study",
+      "summary": "A full-length standing editorial pose with one hand in the hair and the rest of the body held long.",
+      "alt": "AI-generated fashion pose reference: adult woman standing full length with one hand raised to her hair, fashion photography.",
+      "tags": [
+        "fashion",
+        "hand in hair",
+        "full length",
+        "editorial"
+      ],
+      "source": "/poses/expressive-1.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-2",
+      "slug": "fashion-full-look-back",
+      "name": "Turned fashion pose",
+      "category": "Fashion",
+      "title": "Full-Length Turn with a Look Back — Fashion Study",
+      "summary": "A full-body figure turned mostly away from the camera, head coming back over the shoulder.",
+      "alt": "AI-generated fashion pose reference: adult woman standing turned away from the camera and looking back over her shoulder, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "turned away",
+        "full length",
+        "look back"
+      ],
+      "source": "/poses/expressive-2.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-3",
+      "slug": "fashion-seated-on-block",
+      "name": "Seated on a block",
+      "category": "Fashion",
+      "title": "Seated with Crossed Legs and Hand at the Chin — Fashion Study",
+      "summary": "A low seated editorial pose on a block, legs crossed and one elbow raised to support the head.",
+      "alt": "AI-generated fashion pose reference: adult woman sitting with crossed legs and one hand at her chin, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "seated",
+        "low seat",
+        "compressed"
+      ],
+      "source": "/poses/expressive-3.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-4",
+      "slug": "fashion-one-hand-pocket",
+      "name": "Relaxed tailored look",
+      "category": "Fashion",
+      "title": "Standing with One Hand in a Pocket — Fashion Study",
+      "summary": "A standing study with a single hand tucked into a pocket and the rest of the body held asymmetric.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with one hand in a pocket, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "hand in pocket",
+        "asymmetric",
+        "tailoring"
+      ],
+      "source": "/poses/expressive-4.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-5",
+      "slug": "fashion-dress-hand-on-hip",
+      "name": "Crossed legs, hand on hip",
+      "category": "Fashion",
+      "title": "Hand on Hip with Crossed Legs — Fashion Study",
+      "summary": "A full-body standing figure crosses her legs and rests one hand on her hip.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with crossed legs and one hand on her hip, full body.",
+      "tags": [
+        "fashion",
+        "crossed legs",
+        "hand on hip",
+        "standing"
+      ],
+      "source": "/poses/expressive-5.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-6",
+      "slug": "fashion-turning-dress",
+      "name": "Hand near shoulder",
+      "category": "Fashion",
+      "title": "Crossed Legs with a Hand near the Shoulder — Fashion Study",
+      "summary": "A full-body figure crosses her legs, turns her head and lifts one hand near her shoulder.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with crossed legs and one hand near her shoulder, full body.",
+      "tags": [
+        "fashion",
+        "crossed legs",
+        "hand near shoulder",
+        "head turn"
+      ],
+      "source": "/poses/expressive-6.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-7",
+      "slug": "fashion-crossed-legs-pockets",
+      "name": "Crossed-leg fashion pose",
+      "category": "Fashion",
+      "title": "Crossed Legs with Hands in Pockets — Fashion Study",
+      "summary": "A collapsed base and hidden hands, leaving a narrow S-shaped silhouette with no visible gesture.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with her legs crossed and her hands in her pockets, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "crossed legs",
+        "minimal",
+        "silhouette"
+      ],
+      "source": "/poses/expressive-7.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-8",
+      "slug": "fashion-stool-forward-lean",
+      "name": "Leaning on a stool",
+      "category": "Fashion",
+      "title": "Seated on a Stool, Leaning Forward — Fashion Study",
+      "summary": "A tall seat with the torso folded forward, elbows on the thighs and the head low.",
+      "alt": "AI-generated fashion pose reference: adult woman sitting on a stool and leaning forward with her elbows on her thighs, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "stool",
+        "seated",
+        "forward lean"
+      ],
+      "source": "/poses/expressive-8.webp",
+      "isFemale": true
+    },
+    {
+      "id": "expressive-9",
+      "slug": "fashion-pockets-looking-aside",
+      "name": "Looking aside",
+      "category": "Fashion",
+      "title": "Standing with Hands in Pockets, Looking Aside — Fashion Study",
+      "summary": "A calm full-length stance with the body quiet and the head turned off toward one side.",
+      "alt": "AI-generated fashion pose reference: adult woman standing with her hands in her pockets and looking to the side, full body, fashion photography.",
+      "tags": [
+        "fashion",
+        "looking aside",
+        "calm",
+        "full length"
+      ],
+      "source": "/poses/expressive-9.webp",
+      "isFemale": true
+    }
+  ],
+  "categories": [
+    {
+      "slug": "standing",
+      "category": "Standing",
+      "title": "Free Standing Pose References for Drawing & Photo Inspiration",
+      "shortDescription": "Free AI-generated standing pose references for drawing practice and photo pose inspiration."
+    },
+    {
+      "slug": "seated",
+      "category": "Seated",
+      "title": "Seated Pose References for Drawing",
+      "shortDescription": "Browse sitting pose references on chairs, stools and the floor for figure drawing and character art."
+    },
+    {
+      "slug": "action",
+      "category": "Action",
+      "title": "Dynamic Pose References for Drawing: Running, Walking and Leaping",
+      "shortDescription": "Explore action pose references for drawing, including a dynamic pose reference set for running and leaping, walking, reaching and lunging."
+    },
+    {
+      "slug": "floor",
+      "category": "Floor poses",
+      "title": "Free Floor Pose References for Drawing",
+      "shortDescription": "Free floor pose references for drawing, including reclining, kneeling and inverted studies that redistribute weight to the ground."
+    },
+    {
+      "slug": "balancing",
+      "category": "Balancing",
+      "title": "Balance Pose References for Drawing",
+      "shortDescription": "Free balance pose reference images for drawing: single-leg support studies that make a figure look suspended in its own effort."
+    },
+    {
+      "slug": "upper-body",
+      "category": "Upper body",
+      "title": "Free Upper Body Pose References for Drawing",
+      "shortDescription": "Free upper-body pose reference drawings and full-body figures selected for gestures of the head, shoulders, arms and hands."
+    },
+    {
+      "slug": "fashion",
+      "category": "Fashion",
+      "title": "Fashion Pose References for Drawing & Photo Inspiration",
+      "shortDescription": "AI-generated fashion pose studies for illustration, outfit ideas and photo inspiration."
+    }
+  ]
+}
