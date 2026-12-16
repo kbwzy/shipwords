@@ -1,0 +1,910 @@
+{
+  "/action-studies/female-airborne-leap.webp": {
+    "source_sha256": "b8fc04c33f4a587e796d724fc1e5d537b311049dc354ada990f9df0135e12055",
+    "thumbnail_sha256": "0f0774e1cef22541511461e7218919b412a954bae3c6b58d6ff04da06c77606d"
+  },
+  "/action-studies/female-low-start.webp": {
+    "source_sha256": "9572025d800699a7e8876a44d1761339a92950666cc97d584bfd7ccae44873ce",
+    "thumbnail_sha256": "5e62b3a19227ee4b26f235aa03823f0f6b5e2190611ac4992517e750f75cd982"
+  },
+  "/male-poses/airborne-leap.webp": {
+    "source_sha256": "1682a05a44012b3ddae1edf014f81c44ba89d90db1a055d15d979ba6ea2ca12e",
+    "thumbnail_sha256": "cb12c91ce4a8ce584f64bec88b9613a9ebed0362dc07ddf890b37f513c752e12"
+  },
+  "/male-poses/arms-crossed.webp": {
+    "source_sha256": "81947aae495bc9217594d9e3af7639f82dd246fb2d6fbf0f4e9088b366229076",
+    "thumbnail_sha256": "c6e34e7a786bf314abb4ba29a80a563bfe0837e445caf6aa76614cf4f2938f69"
+  },
+  "/male-poses/deep-squat.webp": {
+    "source_sha256": "2e16aef31ba99ab61baf64fa3a210d83d1131661c99b5e13bc587ce9f22eb94e",
+    "thumbnail_sha256": "eb1388d0f5e39a66583e749c2ee25a4c1175a1747ccf9f9f96bd15c658a09af4"
+  },
+  "/male-poses/floor-sitting-support.webp": {
+    "source_sha256": "3d7683cae62e6f5184f0d07c606b10b5fa609b4eb99b821a7b476a2271ad7882",
+    "thumbnail_sha256": "a78fd083b996eff8737d300aa195d6f7151b03b849357ff28e2eab184cde6f45"
+  },
+  "/male-poses/floor-sitting.webp": {
+    "source_sha256": "e24814584e1d4c161b2e9730ed57f38dcbca80a4fafb36adea03e31eaa9699c1",
+    "thumbnail_sha256": "5f33d6034b02ce8c88b068c8f799f1dfff11215cb7640c1e0842330ec254b834"
+  },
+  "/male-poses/front-standing.webp": {
+    "source_sha256": "2e5eda71292beda9bebd2b2f9be5257500bb0a7d06b41ea0b60be24258737a0a",
+    "thumbnail_sha256": "681224a031bfa7eee9b54f0a296351ae9c1483d209358080fd854fe445a5ab24"
+  },
+  "/male-poses/hands-on-hips.webp": {
+    "source_sha256": "a01b6c40517bad236fb7716633a544c592e229a14e67d62018a9c5f1d8c74ca0",
+    "thumbnail_sha256": "2c6906430cec787486cf45dfb022e398fddb7e56789bcd6da0aa3cd7ffb7e02d"
+  },
+  "/male-poses/kneeling-hand-support.webp": {
+    "source_sha256": "f2121a51a1282eadacbf6c89643ae31bfd842f37b55bbbea5b2bfaba9001da56",
+    "thumbnail_sha256": "6f62a6dce0395d2ae306b197bb805ea49985e963f449798442c0103c057a0fa4"
+  },
+  "/male-poses/one-knee.webp": {
+    "source_sha256": "df1ddecf2e296fc353ded477206c09d44cb835c631ddcbaefd35a09d7f870c05",
+    "thumbnail_sha256": "d1d2d12c22b52ec576e033ca7a654a66c5cd9ffe0f028c72fd7f0c00a6d21867"
+  },
+  "/male-poses/profile-standing.webp": {
+    "source_sha256": "110f39391b9b4c5599b596d1eaceb87983eec1d991015fcf002ed88b0d23cc10",
+    "thumbnail_sha256": "5163f539553f50159f98608f5d39db7ac9ccadf7c8e4e537c1a57e9756dfd9a9"
+  },
+  "/male-poses/reaching-overhead.webp": {
+    "source_sha256": "1e854b254e7a962f9b49dc7d948537fedd672370822ddc7c2f7b869fb8ce57ab",
+    "thumbnail_sha256": "b41d8c483eaf517467cb472cc823e91647c1bfa56c7fb2351cedb76d24a8b56c"
+  },
+  "/male-poses/running-stride.webp": {
+    "source_sha256": "fe2f120248bfaf968c1fec1dd5fc3128383362b8b62e6d95b3b7ba0d9f505573",
+    "thumbnail_sha256": "29d4fc16a9182042dceec6dba078f78759092cbe0e5aa1740a9d33b0c8a59c12"
+  },
+  "/male-poses/seated-chair.webp": {
+    "source_sha256": "4f2cec958be8e1d640487c748841fdea212a5e30db935d942c98546ed0d68321",
+    "thumbnail_sha256": "51b10327815483cee242bda01695fb1f696d9dca8c8ed19d6ace6fa7688f646b"
+  },
+  "/male-poses/seated-hands-on-knees.webp": {
+    "source_sha256": "1f0bffbd52b1ae15e507a20210fcb3c19520fb2b64afabb4ea8d68ad7809a185",
+    "thumbnail_sha256": "bef71611e351defb0052bd6da7a6df55b15d762e681e8c76c3759e080210b82b"
+  },
+  "/male-poses/seated-leaning-forward.webp": {
+    "source_sha256": "ac1466cdc969526eb5785dfe028275cb1122f21e4da56d2f63d2e6a1d1af2343",
+    "thumbnail_sha256": "d2bd3f41c69bca5e3b8ff96461499c2058cf296f11d3b7e16496d848e4317fd0"
+  },
+  "/male-poses/side-lunge.webp": {
+    "source_sha256": "dd34eacc7841ebbf361351169d05f1f911d9edd4afe595c89926f0d427b0c6c1",
+    "thumbnail_sha256": "ba3802464a2a3e6f547162a5c5b9c38feeb45f7b333ad978413eac4b8aa88ac1"
+  },
+  "/male-poses/sprint-start.webp": {
+    "source_sha256": "cab801fea7b2957ff1b6d5109e91ddeadac1150fdd72922341e67434ed8867dc",
+    "thumbnail_sha256": "874fc30a7d3a9f8fa6b143a932606d3fc48243a19b5f42aa2b11968c3880c7fd"
+  },
+  "/male-poses/standing-look-back.webp": {
+    "source_sha256": "848796bfb3231004d787b34513e4e215460b8446e1b70eeddc77fa8a88143651",
+    "thumbnail_sha256": "6a82a3bc6d457e7e83e0992a2d17fb5763f59c09aad9499542e2e7e4ff4e99b3"
+  },
+  "/male-poses/walking-jacket.webp": {
+    "source_sha256": "bcc73ea34e24994b830eb7796fc7ba8555a15cd0525dc1385111fd2a54123d52",
+    "thumbnail_sha256": "8bcbd62b1bd95139c1d360629a507e241db6145c101a7af660e3169104b1e6bd"
+  },
+  "/male-poses/walking-side.webp": {
+    "source_sha256": "ae90150274bb8c5dfa667bcd59af826c1986fa5f921598477c64f661e0b83ef1",
+    "thumbnail_sha256": "b67903bc18d8ed4481f10568e500170c3cfd1b6c6c8cfbf33e0d87075cedac6b"
+  },
+  "/poses/airplane-balance--back.webp": {
+    "source_sha256": "04f0c39c73b87449c74d00be9cb0fdbd546b2d68f1e0f4b91e398d46254b3a8f",
+    "thumbnail_sha256": "19a54d2ea3cdc2299e8ad9bbffdeba3099f87bfec972cceec167f49d7dfbffd9"
+  },
+  "/poses/airplane-balance--side.webp": {
+    "source_sha256": "26f7a69af898e422de8aafb580f3b7df586b2ab2946f140c99346ecba4b031d7",
+    "thumbnail_sha256": "7e173dbc86ce225b9a7bbab09655a413f3ec21c97075d0b065a44fe6a4d4b610"
+  },
+  "/poses/airplane-balance.webp": {
+    "source_sha256": "c848a05f3bae16e8d5a1462d59f9c8a7de91f9be98126f1f4a021d7a3eff4cb8",
+    "thumbnail_sha256": "a2082a605498f5ccc68be22ed64abb93a3fb17c26303d7ec3af9f099768d33df"
+  },
+  "/poses/arm-raised--back.webp": {
+    "source_sha256": "ac11bde1c4d1d8e3016c6a6033f5e47f6073a9636d051feedc26df69614cdb9c",
+    "thumbnail_sha256": "7a078f035fdf743cdbed35c6d772701b4adcd8e411a9505a8e9468dfb836af01"
+  },
+  "/poses/arm-raised--side.webp": {
+    "source_sha256": "b444674a7a612cf19a07b6231a0d566829005e95f2f5d926de2e258fdd86fdca",
+    "thumbnail_sha256": "32f730243e88a52da1e1f4add942a52f13b5bd6ed2be62b580e19e33d532584e"
+  },
+  "/poses/arm-raised.webp": {
+    "source_sha256": "0f135c59483260ecc5ccd0f24c8d0921ba5be2655ec2b9fc400edc174fc669b4",
+    "thumbnail_sha256": "8cef84c9dda2306aeb75949b2e569020f3c31a0716f06ec5e3a241d50cfce5d1"
+  },
+  "/poses/bridge-pose--back.webp": {
+    "source_sha256": "0f1e79be314d6319a55908848f8962767a7974ed1c7f05403474db98ef472412",
+    "thumbnail_sha256": "1349ecec482656ae6924aca4addb01adf3d2d434c399a12b0d9cee5ef2c3e9a8"
+  },
+  "/poses/bridge-pose--side.webp": {
+    "source_sha256": "b95064e1b174b5605f9a0142dde5532896acdfa13b9541bb7ff3e3fc8f5c1829",
+    "thumbnail_sha256": "0ae9ec0ec27760bf66313ac049136ac9aa5ac49b7704066316df71dedb3f59be"
+  },
+  "/poses/bridge-pose.webp": {
+    "source_sha256": "6e3a86ef9266a44eb1c934cc47c79b07ec1d49ac382d5e58553f40556efb55bc",
+    "thumbnail_sha256": "153ab1877cde3a4b5f9559d6a84e357705290906ab02848515751bec72401d1c"
+  },
+  "/poses/chair-lean-forward--back.webp": {
+    "source_sha256": "6ab39dd0f09da9a0c3bc4759d3c9a412bfca4fdb1f88bf3cfd3beead54dac28a",
+    "thumbnail_sha256": "e718a3558ea183f09b2711e9b71eb87d2cd5ca07ed3fae23a3e1b4b3211d75a2"
+  },
+  "/poses/chair-lean-forward--side.webp": {
+    "source_sha256": "fa810f5618502d5a1e3d335f6f59f94b1f4ac8d9d93a3029d1558c0c95763884",
+    "thumbnail_sha256": "faf01c9db4fd5b6c88ed16e05ee9ece46d0437200ef6d56bd2c1f07a30d424a2"
+  },
+  "/poses/chair-lean-forward.webp": {
+    "source_sha256": "7b3ed9280cc14c0b16573fa733ae141246a44d7b98c738bd9da1041788d7f978",
+    "thumbnail_sha256": "d73024fac86165d3e24f0bc7edfd34eb193e74f926dfe69f443bf35abad0c977"
+  },
+  "/poses/chair-upright--back.webp": {
+    "source_sha256": "be0ce0af96555d9fba88089b27c263e237892cbb7968b0f59db248106be2db29",
+    "thumbnail_sha256": "33c89e3ec349511ae3a63fba8b5069a041e7e6b876bb994ee9d5e62438f1a6d1"
+  },
+  "/poses/chair-upright--side.webp": {
+    "source_sha256": "a3d04879f0b1926ee08bfd91069c8520305e0646ac3202f8ed58e7f724399708",
+    "thumbnail_sha256": "397de69d8174ecabb636e349883d46b46a53639b4796b034a5874390a0cfde9b"
+  },
+  "/poses/chair-upright.webp": {
+    "source_sha256": "6dd2dbcca8ea6c75c2f1656f418f54d5056b1166a74fce67c307cf6135ce3fe5",
+    "thumbnail_sha256": "84866f4a0946702c896bf4b99ca43a02562a8b040ed4a6601198b5dbda730752"
+  },
+  "/poses/cross-legged-floor--back.webp": {
+    "source_sha256": "acb121dae7752551c652a360d54dd150f03aa9dddb5338a86e783700ccf3174b",
+    "thumbnail_sha256": "a9e0d9e9e26f8f34ac0e5e30bfcd47df054cb25de1007dfa78af4228cc30e272"
+  },
+  "/poses/cross-legged-floor--side.webp": {
+    "source_sha256": "fc28dc35cafee746257b47a2d73751da74a7ed0b046101cc42cdd63b7c124c8d",
+    "thumbnail_sha256": "6a04268a1c578ad541fe2a75a7bfe0408fd6ca4364123af1cd9366d147d0f009"
+  },
+  "/poses/cross-legged-floor.webp": {
+    "source_sha256": "c531d319d02364e9dddde072968cdb2748d73cd6c86646f5dbb20007ebce940d",
+    "thumbnail_sha256": "bb2bd865a27463daa3a3e0ec87d3a4a25d123778d72cc47debde7a1e4f93aed0"
+  },
+  "/poses/crouching--back.webp": {
+    "source_sha256": "a71b533e7f57153920606b473bd9bc656fc7598b6390b6a2ca5b489dd8a1d14f",
+    "thumbnail_sha256": "4432dd1ce9f0a0f7a539384d0577fb8c383c7e36f73aeeda2d431a1d9aadf3ea"
+  },
+  "/poses/crouching--side.webp": {
+    "source_sha256": "544926c42605d5c0170b17f73c355a4b804ea9899714112454398239ad3e8d87",
+    "thumbnail_sha256": "53b71f81fdf1a448050c1cdaa5466cbcebf3f3e9b963d157ea3919f9d1f41d74"
+  },
+  "/poses/crouching.webp": {
+    "source_sha256": "7ea014b2a8d9b5cd382cf53252d32d71af6e594783dfd273a307b041e3278ec1",
+    "thumbnail_sha256": "cdd14669b64198ea49ab88374bb7776b688d15ce73928328c5aa31bf4b8e0b68"
+  },
+  "/poses/dancer-pose--back.webp": {
+    "source_sha256": "32f903af04cdac028ba030f7108e6cddf735408287faec1c28db021a679d80ef",
+    "thumbnail_sha256": "7c22e927225b749fa24d18328f47d7634821e98d577c2a7f4c75badc4475b44f"
+  },
+  "/poses/dancer-pose--side.webp": {
+    "source_sha256": "dde0994e75d25b79c1c6100216317061b06395e6aa2676135a8b591f06ad0f56",
+    "thumbnail_sha256": "c498d75268de02d578a49ee9c459f8bfd4ae38e88df8e5df04750d1130dac6c7"
+  },
+  "/poses/dancer-pose.webp": {
+    "source_sha256": "dee8fb82b9d6cb315e2e7e77115ffee8c0fe958f440c2a7134774b32b9234e47",
+    "thumbnail_sha256": "e40562223517e39312d94377792a7d39a92bf6210f48a9f52de828d7715954ad"
+  },
+  "/poses/downward-dog--back.webp": {
+    "source_sha256": "c2e13d29f2ce986d2527b9275c4b9d849b9de364f7293a598031ed93ba32e269",
+    "thumbnail_sha256": "f2a724095d622d09334770482221144b0bcc896907c9d5fbcd503cd3e2cbeeca"
+  },
+  "/poses/downward-dog--side.webp": {
+    "source_sha256": "b7fb79c0d793aed822ea6b121d94094e043d63ca3fd85e1c1e63dbcb7851a4eb",
+    "thumbnail_sha256": "cb3921ec42141dbfdfd3d87c350039efbc58792bfaf5d14e84ec7afd3f2f3689"
+  },
+  "/poses/downward-dog.webp": {
+    "source_sha256": "4959f16d1a2ef75fa603ae3e5f5ce921013127cd44b4546a5983fbbd08ae2b32",
+    "thumbnail_sha256": "4168e744666c6788a6d18b8c76ff80fe91b7be1de371087996f527ed82d9951b"
+  },
+  "/poses/expressive-1--back.webp": {
+    "source_sha256": "0215bd41b2d0601bca09a78be261b3b88e9d7d88616d1c7b8258e79b2b43673c",
+    "thumbnail_sha256": "62c44c4849dce9d74fa968a24eaf1f1a5fe74aedb4bb0c08db12774a3b70e70d"
+  },
+  "/poses/expressive-1--side.webp": {
+    "source_sha256": "95e6e9d44d88503c8c4a48ff704c287156fcf05efaad9c2e76af4f6ef03beb6b",
+    "thumbnail_sha256": "3824369cfd226af0d0f933be1912ef50edd376fff44dfb91217bc63788a6f9d1"
+  },
+  "/poses/expressive-1.webp": {
+    "source_sha256": "af3983de8b4c1f03cd43b8aa7161d6050d4ec0e7b32ec0ef551f40297c0fae15",
+    "thumbnail_sha256": "79abc899405501adf33767b7fe09ee5a5c043c5e4822f1e8009ff51789b13e80"
+  },
+  "/poses/expressive-2--back.webp": {
+    "source_sha256": "75b8ab3660963826abb4d4310c6faf08770be0d779ec36775fc1f2f007a5069f",
+    "thumbnail_sha256": "7660feaf7bf82e70866495f01140a97d256ff9b6765988fd5e76ada30000b34c"
+  },
+  "/poses/expressive-2--side.webp": {
+    "source_sha256": "ba6bb3e6831a2ff830bae9e27369131fc33e8ff4b42a7a6a30f040c3f022e3b5",
+    "thumbnail_sha256": "933bb0a5aa079f29878931dad622ff2caa1a96ff16be04b84412a9342742021d"
+  },
+  "/poses/expressive-2.webp": {
+    "source_sha256": "fd915d7a8790570f95d398b5e173971d12e1581ec69e29041f6a3996f61e6eec",
+    "thumbnail_sha256": "b2826bc2f17b6aa8293d541f3035a878ab8b3f5c8d524dc05d8cbe1fb7ef2282"
+  },
+  "/poses/expressive-3--back.webp": {
+    "source_sha256": "235cba8c1f917e9bbc01ad9fcbce4ab70a2055e92cf8ba7726446e6b08baff13",
+    "thumbnail_sha256": "b897198ef7635685fa93641c15f3c98cdf243fdb3935f6bc351be093f53ff4a8"
+  },
+  "/poses/expressive-3--side.webp": {
+    "source_sha256": "3966cfa3d173639fe4f24bd69e67e2387709bafc2825f4f44f908c8e51ae35ea",
+    "thumbnail_sha256": "6aac5164a32be8fe9510d6deb9e512088d64fd3d9affee33d06d4c3b35c0ebff"
+  },
+  "/poses/expressive-3.webp": {
+    "source_sha256": "1ebc5f0811a235970393cd89b2cc9ee30aa819c4cb372e0fc7ea2a4c339f8064",
+    "thumbnail_sha256": "a107aee5e183a762fb731cdbfc80c5ad19b14294353d13e251324264d8b15dde"
+  },
+  "/poses/expressive-4--back.webp": {
+    "source_sha256": "b4bd478c6f868b0773f742d44971e41f45d4e6a3868afaa5ba0365af8ffd8320",
+    "thumbnail_sha256": "b137f13a04e4a819ef9c26801321937b73f91456cb37ea07760fb9528ff965f6"
+  },
+  "/poses/expressive-4--side.webp": {
+    "source_sha256": "69ff7a2743da21512e7064da76929f5177737dd560a1a5471f28102fac4a617f",
+    "thumbnail_sha256": "b41802dfc1667ce3c59ded1a85a308505c21b6f9678cefba9b6b6ef456dbd4c1"
+  },
+  "/poses/expressive-4.webp": {
+    "source_sha256": "cce7f55a86670da5b9da9de63232c9c27c89826739fff5ee2eab8094dd2d87f5",
+    "thumbnail_sha256": "32a446ea24a1dfd50e144d55861aab06e002ace6ba20433d8da6fa2aaada3d01"
+  },
+  "/poses/expressive-5--back.webp": {
+    "source_sha256": "dcdadec547c3685575c4c56d780f02f5cadb65d9233c677a7877b4740137d583",
+    "thumbnail_sha256": "f8fcf13db57033ca19c3335f7e79ae5a775948c9c10243bba1da294fd3e3d1ea"
+  },
+  "/poses/expressive-5--side.webp": {
+    "source_sha256": "08bcbf573af824f191b612196f113a3c2c6e50b6a5af2db2b3e0c80f933a1727",
+    "thumbnail_sha256": "84f73a4803788ce070b60c391b288031976b7e754e4ea8aca28e2c9275c1bd72"
+  },
+  "/poses/expressive-5.webp": {
+    "source_sha256": "decfef962c578a6bbdf96ddb3cb71f191586ac5d9ed70c1eaa0735ed2340da52",
+    "thumbnail_sha256": "5e915a7f55008058e7eaf47ca87159a28f77fbbcc3f83d0ab21734326bad0f1d"
+  },
+  "/poses/expressive-6--back.webp": {
+    "source_sha256": "8565a5761b4af261047e4e059beb7c958b487cc77d1bddcf43712cbdc4a345fc",
+    "thumbnail_sha256": "cd57fa6b069bd9bfb4c105891213653cbf0063eb747f907626f7c8360e54d83f"
+  },
+  "/poses/expressive-6--side.webp": {
+    "source_sha256": "89a97c7afed6c49ca9756c707a801271d440a80d13c27332e1c0554c34104399",
+    "thumbnail_sha256": "38640a7af1581e2088a9f786bfc9241e8157305951e02a08625667538b047c61"
+  },
+  "/poses/expressive-6.webp": {
+    "source_sha256": "ba189e6492cab4c18d8517df7471957a2dd9eb1816bce222a44cb81679a65c29",
+    "thumbnail_sha256": "178d12f0bddac72cd37065eaecf44c373e9307863191e7658d13dab29bb65652"
+  },
+  "/poses/expressive-7--back.webp": {
+    "source_sha256": "61920c7024fb7c057677a7d899d0831290ed9193459e1ebc64a33b5c51ee10f0",
+    "thumbnail_sha256": "463559aa576acbbcb719a611ebb0c5632fc3d1e778363414382ee5ae1ffe7fe5"
+  },
+  "/poses/expressive-7--side.webp": {
+    "source_sha256": "ef16b0d01af442b4dec514c478148f8c0e67c35ed118a09d78af5ef35cbe86ca",
+    "thumbnail_sha256": "c7c4132a5302f8ce5089831b54cfe5013be32616f0f147c10373478b5281aa23"
+  },
+  "/poses/expressive-7.webp": {
+    "source_sha256": "139cf9f94f4e61961e0e033595f5afc1ab33c8cc4f1682237ba76ee81ca8d5eb",
+    "thumbnail_sha256": "a006789ebc5404436f1184cba06fa1eaea3e43978a0be40692fd1990c9164c7d"
+  },
+  "/poses/expressive-8--back.webp": {
+    "source_sha256": "cde920117d8154eb5d928b1c620685046f3a1bc216295da3dc9eb270a1ccfebd",
+    "thumbnail_sha256": "454b0a32833465616739bf47c002cce06f222dffd9aa44516a6e635f80c53f1d"
+  },
+  "/poses/expressive-8--side.webp": {
+    "source_sha256": "b06db4900d9243eeed1fd30fc10b58f9320339cc374540a3839a7fe369657a45",
+    "thumbnail_sha256": "743aac018e5f49077cd1395cff74de1e237b8eb91d0f8a83ff84be7a942a3559"
+  },
+  "/poses/expressive-8.webp": {
+    "source_sha256": "a000c62b4ccbda9c060b4a41c14131892688483fc88de91955999d3aadce301c",
+    "thumbnail_sha256": "021bfc8cee940da7aca87bd427b497e4d138d02648db36fbb54767e394351bab"
+  },
+  "/poses/expressive-9--back.webp": {
+    "source_sha256": "ad8895ed8028d92ced11b32d6e313ce1ddceb801e07641388dcccc3579f2c9c2",
+    "thumbnail_sha256": "73b2cb87a55e0299235c11f9df7c9c23994ead4ead9691595e903c2be619e99f"
+  },
+  "/poses/expressive-9--side.webp": {
+    "source_sha256": "3434267397a987641d76f3fa2caef0687e6495347286a389e82cfe3422cca933",
+    "thumbnail_sha256": "2d0d95b5877000b1808b2b8698dc8d7ba4d13088e1b5ce9cf830f6b0e463d0b7"
+  },
+  "/poses/expressive-9.webp": {
+    "source_sha256": "281d82d1a069ef95c978e1461b9030cb790906498f3bfeeeab48b112c376624a",
+    "thumbnail_sha256": "4a230f8c98845eedc0ebfd9cde227d398273aacbc40bdfffa5cc1edca4d9b785"
+  },
+  "/poses/fashion-adjust-hair--back.webp": {
+    "source_sha256": "a3d2f291342d51aa6c960925272eafb313ab5d67913f8bc121fc946c2580e4a1",
+    "thumbnail_sha256": "8f6b907bf125c276770fa568d7419f7169e85739374a3bacb885292b3ba93cbf"
+  },
+  "/poses/fashion-adjust-hair--side.webp": {
+    "source_sha256": "290f4f8e9346960ce2fb29f75cda558d3e713f9c1f3816bdc01ce373c8accac6",
+    "thumbnail_sha256": "b70ca8c64b465e9032b94646101e965f5348136d689c898c29f5a755d3396f9d"
+  },
+  "/poses/fashion-adjust-hair.webp": {
+    "source_sha256": "669e219f59d34b547d7e367c462ca0bddad7d90bd66b8b45dbf953e4b3c8ff63",
+    "thumbnail_sha256": "f6f371ec9c674349306370a6bed9fb4aa22f93b7dfcbece39a68a2f0cba6e16d"
+  },
+  "/poses/fashion-casual-stance--back.webp": {
+    "source_sha256": "93a655eb86642ab82bcd734a9e9098cde1799f124416a5d432b2ab9a2c1ac9f0",
+    "thumbnail_sha256": "2affa8888398b173cb4a04ad1799377038e65ea523ae4e5fca9ca9037ff09fa6"
+  },
+  "/poses/fashion-casual-stance--side.webp": {
+    "source_sha256": "20fe6ac8a408a64db25600c52f016431aea1656123a398e7544090fca31f2c35",
+    "thumbnail_sha256": "99bf989845cdb1fa0e048ed3bf75c36040d996b924c4a9044340760d9824f569"
+  },
+  "/poses/fashion-casual-stance.webp": {
+    "source_sha256": "e3892f33ce3a52909a81d0a32990f2efba5b0d16b0106d2e076d6e19c96b8a86",
+    "thumbnail_sha256": "ce5de9345e5079ab4d9bbdc8c72909774ace0061e9f288a6812209e5092492ef"
+  },
+  "/poses/fashion-chair-lean--back.webp": {
+    "source_sha256": "bee7471447dee42ec8427cfa671daef5a1d30d4d7d2484b987585cbdca91a35f",
+    "thumbnail_sha256": "e76d30eebef3c59209b9f05a75aef9007c6e19554b2997bd4c1ddc7d14ff5bd5"
+  },
+  "/poses/fashion-chair-lean--side.webp": {
+    "source_sha256": "63e556d6a366ec57571bd92cd80f124e8d5e672abf0c46f0bf883b1aea6da312",
+    "thumbnail_sha256": "e83ff0ad1d8ef8523af2e40460f509677a6e075ed8ad9ec9db1193ed76d5cb11"
+  },
+  "/poses/fashion-chair-lean.webp": {
+    "source_sha256": "a454706365d2dd5b8bb4d8ac6181db40dca974de2b540e45fc9e74fde3263540",
+    "thumbnail_sha256": "08aa1b5fb5ed9a1911dab5e0ecb7fdeb35bb819f833404194b442b104c25e22d"
+  },
+  "/poses/fashion-crossed-ankles--back.webp": {
+    "source_sha256": "42b69555441b23bf407520f615f6cae84e15825dfbd965d3bff0ec5fdc65e1ca",
+    "thumbnail_sha256": "e894c86335e8e07390f2ba6ee696ac105eb6ca37b06745c974a8bf96d159cb31"
+  },
+  "/poses/fashion-crossed-ankles--side.webp": {
+    "source_sha256": "166768ceb41a3efa3e0af60e519e8a5eefce76ea78f97c10ae77e7c6930499f3",
+    "thumbnail_sha256": "4f2e2145ab0badb0bc7aa04ec793de63756261c5c0ac21f1b75f14bb3d6cc3ec"
+  },
+  "/poses/fashion-crossed-ankles.webp": {
+    "source_sha256": "9d6fa67aee71a98d49fea63c9196830fcf0599ce3f10a0796d4024ecba093184",
+    "thumbnail_sha256": "a9e481246cbc54186c2768a014b48369daa95b8d8e973f5cbf2ea517edbe2d5c"
+  },
+  "/poses/fashion-folded-arms--back.webp": {
+    "source_sha256": "fc4508b024d8005e99755cbb8a1262adb0a13b251e35f3c6ba7822e529945557",
+    "thumbnail_sha256": "2b055b65b1a386c0fd2c9d6706790bff5a905107ca915346f4b8f2fd75e9ba44"
+  },
+  "/poses/fashion-folded-arms--side.webp": {
+    "source_sha256": "ddac8a56dc0c840981b6c03efbf5e0f7bbfef6db3f4b5f6c27cde66dd6ef1f1c",
+    "thumbnail_sha256": "663c5d7f36920b4116619d760d58c2b156657a327f9102ef55429b7e25c95670"
+  },
+  "/poses/fashion-folded-arms.webp": {
+    "source_sha256": "f6846059aa943814baad9184414948b7540b729d7b8348b82d4c3193b5d79db4",
+    "thumbnail_sha256": "5bc5dfe032b56b3ec901feab07091bc4a9067f1b7aabcce88ff7476de0881f05"
+  },
+  "/poses/fashion-hand-on-hip--back.webp": {
+    "source_sha256": "afc0383dcb8fac8fe0d5ff93d2b94e793fb1d2d544fd8a4fb199f373cafc3725",
+    "thumbnail_sha256": "c03faeacf1ef200c4a92ff1540990154a22e1742ff08378376935fa7222c48e7"
+  },
+  "/poses/fashion-hand-on-hip--side.webp": {
+    "source_sha256": "6c3d07b0de19b047bbed92fab39ff81a7ee6fa484a66e9bf639833586a27875a",
+    "thumbnail_sha256": "30660ee2a2ae7c76224171eabb3d8e38e953359bdafe48119befcb794faaa464"
+  },
+  "/poses/fashion-hand-on-hip.webp": {
+    "source_sha256": "36798b90d6539a9f81e6ac772ded053e0b908054309eadb6125cc2a8326d07b5",
+    "thumbnail_sha256": "8e5e474dd5298b1d1f57aa2d9a81a015ef7cbc209c5e38eaa708f728ba00944b"
+  },
+  "/poses/fashion-hands-in-pockets--back.webp": {
+    "source_sha256": "dee24f3b0b59cb21387776c6a130065a938dc84d97488a80ed72ce3c90bf903a",
+    "thumbnail_sha256": "fd61700cf8be6dcf7f09ca2af617f7242f34538c7a1330e542a9e4cea8a6af7b"
+  },
+  "/poses/fashion-hands-in-pockets--side.webp": {
+    "source_sha256": "40943237c51832c40756317b8a317fb1cd4ebe4bd525ca4b90914599d3746abe",
+    "thumbnail_sha256": "00bf6c0c481ed8a9ae16088bf1a156b7b8203f6bcbd040452b8096ddaebc73af"
+  },
+  "/poses/fashion-hands-in-pockets.webp": {
+    "source_sha256": "687a21b2864da08e2c6139fa6856dfdecbe9234e7b2e50016217959678a4874a",
+    "thumbnail_sha256": "03d317b0749b3796cffa420525d4da4cef8eeca3d577394cae4e0baafdafbe9f"
+  },
+  "/poses/fashion-seated--back.webp": {
+    "source_sha256": "14a667b0a62542c68e8b70aba7d1e69e8b307bff4d016549110ce528c91abc66",
+    "thumbnail_sha256": "20bd3994800578ddfc6169c801cae6e465b828ac6be0be853ec27d91a8ed863c"
+  },
+  "/poses/fashion-seated--side.webp": {
+    "source_sha256": "dcb018add7b63d80178ef37373a6f2066bed0554de1fdd0f8d0dc8aaada045af",
+    "thumbnail_sha256": "a0f632ef728b1b14f4af70c1c0456bd2164e54477fc6dfa4f1422c171d748d1c"
+  },
+  "/poses/fashion-seated.webp": {
+    "source_sha256": "f6ce4eca97b0ba677f217f83c3737712145204c7b05eca3a8b4feccead0048bc",
+    "thumbnail_sha256": "0dd27cbe1c356e615766e0e6f27ab583e1c21403d0f2ebbd400fe1c3f4744ee1"
+  },
+  "/poses/fashion-turn-back--back.webp": {
+    "source_sha256": "78b71eaa4f464beef895f345f414ecf0ea0fa710b751176499644a4986a8e116",
+    "thumbnail_sha256": "cf9397dd488768bad7fcf7939df747dd6facb05310e831f4dcf0f90494179913"
+  },
+  "/poses/fashion-turn-back--side.webp": {
+    "source_sha256": "7cbfc0235fd8ecf148a0701095c09413aae45665d7d20445ff2d9d611fb5ee18",
+    "thumbnail_sha256": "054de2817e318415f09dfd54923e6e477cf022ea51c3acff219629a2eabec7d6"
+  },
+  "/poses/fashion-turn-back.webp": {
+    "source_sha256": "c67e7c9de3dfbeb91f3a9fffe7c5a442a20abccec7ad395bfa88de1c2fa371a1",
+    "thumbnail_sha256": "802808825eb755c7d303b1a9f425d18ac26dde84464262b4aa4cbe67250e3ee4"
+  },
+  "/poses/fashion-walk--back.webp": {
+    "source_sha256": "030ac7eb16ad00bd2078231a4ad8270fff2cb0a2b7ca37ee586c900945bde401",
+    "thumbnail_sha256": "b1f11cdb04ae57b3c11f034dcdb20b5597f3ead86b584cd8f12a09049b266185"
+  },
+  "/poses/fashion-walk--side.webp": {
+    "source_sha256": "1f94c28ace4fda540c5af7d5c936e8080f541e5ae746955b84399349b619990e",
+    "thumbnail_sha256": "cd1c10fbf318e622e87095ff65fb8eabb5a35209e1d38fb37f97fa7eb80ce6fa"
+  },
+  "/poses/fashion-walk.webp": {
+    "source_sha256": "24f00d022f78e6686a7e72a440ba60c85c6682056b8ff3b433ce5951d9ab543b",
+    "thumbnail_sha256": "9be220661c6d4c3a5a9273bcae41b86701ba6e74a6a17ff3c9aefe0edb2590dd"
+  },
+  "/poses/fashion-walking-look-back--back.webp": {
+    "source_sha256": "d8df5f189d1bdad550ff5c8b14241ee7814faf043d19831d95db54dcbaebff51",
+    "thumbnail_sha256": "8b39bc7e76a3363ad35fef595297a39cb21511f4b8240cd29b7eadde9db88110"
+  },
+  "/poses/fashion-walking-look-back--side.webp": {
+    "source_sha256": "bc390b436b4eb47ecfac2e493ae39462ac1c7900ab8397c9e4166d1bda29df24",
+    "thumbnail_sha256": "16e09b08ba71148e57ed6d5ec7cf23cbfda19abab6d5e61d2f7bee07b9a9c559"
+  },
+  "/poses/fashion-walking-look-back.webp": {
+    "source_sha256": "95d00720b19e1bf1d41b26a78a8faeefd9297e230c6490e36b2da3af7cafdf73",
+    "thumbnail_sha256": "ba4d31a90d8dd37e9dc57cbe2d73d6a1b0d141f2d2c8c6f477d7a75d7e934fcc"
+  },
+  "/poses/floor-knees-bent--back.webp": {
+    "source_sha256": "2b334d1fe7c372402dbe4467705392d7d8430fa046126dd51d8c9282aee225c7",
+    "thumbnail_sha256": "c472f2f097aa8d19770b1104b60e03eca80b28eb646bd175af9b71c59b1dbb23"
+  },
+  "/poses/floor-knees-bent--side.webp": {
+    "source_sha256": "1bf8eeb5c2dc98a54b6f6db5cd49c39f8e765a60f14b6f85f34540f1e985606b",
+    "thumbnail_sha256": "a84594cab27a2a6bae55c624c01801356ac67b281170208ff4411e63316c9df7"
+  },
+  "/poses/floor-knees-bent.webp": {
+    "source_sha256": "4260f15d4dc703037dfcb4cae0b75bb20ae0f37edbc0452d474bd1214223d059",
+    "thumbnail_sha256": "1e2ffa38478fae1463f07923ef75775f783afa398669067dd014ce7e97e6a09a"
+  },
+  "/poses/kneeling-upright--back.webp": {
+    "source_sha256": "32f7800d8c1faca5829903ac276a8968f9a0bfa057cbc7905a3d54235d5cb4dd",
+    "thumbnail_sha256": "787fcae0653397caffc4d6e597505db6a96bd33e746453f58d90197dc603e64a"
+  },
+  "/poses/kneeling-upright--side.webp": {
+    "source_sha256": "dcd5dde34b8e079f3083060fa639cc7137247a9ce7f20cbc3786b8424440e1ad",
+    "thumbnail_sha256": "15ef54ac0e59e88815c4dcacc9fe4ee55a3b533213c6300ec0e6dd12b56941d8"
+  },
+  "/poses/kneeling-upright.webp": {
+    "source_sha256": "a3300afd8b42ebd2b5a6c332d78a1c578fb23eb8bf27db1a635e36af3339a5fc",
+    "thumbnail_sha256": "553b07af8e626c5d18fa011629c8be8031b53af9f2b323e7564bb99970d7d59d"
+  },
+  "/poses/leaning--back.webp": {
+    "source_sha256": "4945f9ed572696f08de6961116274f4bffc7340095a110c007bb65f8a1e1e87f",
+    "thumbnail_sha256": "46463f20d29db65fd32aefd90cfa92c32d763e47750358dbfc574c2870d6c21e"
+  },
+  "/poses/leaning--side.webp": {
+    "source_sha256": "2e93a4eae59704b3bf661d0808fc8004eaa19ce3fe32204e004d7751b8e6bac6",
+    "thumbnail_sha256": "8126ab1f4451d9b8994fa3b6ca827c7c359a967edc05245b185dcd213e650d44"
+  },
+  "/poses/leaning.webp": {
+    "source_sha256": "4b9b71f0cc5cbcdb0911666bb72bfadd99a8d59d26618018f52abb275dbdab94",
+    "thumbnail_sha256": "c27826ec7245eb9b8cb77220f68f2ef3d1fe3f3b0603af63c64074de3bd1aa79"
+  },
+  "/poses/look-over-shoulder--back.webp": {
+    "source_sha256": "1bca920590eb267e500e11749eeed21d3c360fd101166b674cca3622627fcc68",
+    "thumbnail_sha256": "7a86290044626a9a00b73465ed35189c5191f12825c9ae5953d45985b113eeba"
+  },
+  "/poses/look-over-shoulder--side.webp": {
+    "source_sha256": "e2e4678b1803e5eff4dfd25f97ea168420b6096b7f28272aba1535022b5e86ba",
+    "thumbnail_sha256": "9348efa34285e1a11e88c6baf47f27eac2d3f162f622206462cb67003962e3f6"
+  },
+  "/poses/look-over-shoulder.webp": {
+    "source_sha256": "7c82d364a2ed42716bbc3fc86971c950c603cd17bc37bfebd1fbf0fc72fca81a",
+    "thumbnail_sha256": "2e424bc8089747ce085d30052e5a56d2a44894cbb65889c10ddda08eb7de340d"
+  },
+  "/poses/low-lunge--back.webp": {
+    "source_sha256": "c0cedbd0185266d946a5d0a9cbb3752dda5e24783f2b13b46c015f055c3542de",
+    "thumbnail_sha256": "6c8352c490539444791a8f5c7bfbe5583e64f53b37b6034535b85dbc754291cd"
+  },
+  "/poses/low-lunge--side.webp": {
+    "source_sha256": "f1fa6629816ee683d5eb9286b5bb2bad2911696198833b1a16a54b268fd5cafc",
+    "thumbnail_sha256": "07daeb88000fb2e42ad0c749cc607f88ceace343f035d2ca37ed4ab1718fafb7"
+  },
+  "/poses/low-lunge.webp": {
+    "source_sha256": "67c9190f3ccf917c279309bf21c900e9f1417929b39d33d4bfb986f705d9ac69",
+    "thumbnail_sha256": "d3a99c92c27d89a82e7be27958fb6a2d086d71e99e46188342a2a363db8634b1"
+  },
+  "/poses/mountain-pose--back.webp": {
+    "source_sha256": "6aeef1ab61f61f5af8f385aa6c63aa4c9ac2812631191289d382f69a3698d956",
+    "thumbnail_sha256": "b4d6aed85c3a6ade6ca3989a10b03d876ce0020937cb797adb70a62ddfc05804"
+  },
+  "/poses/mountain-pose--side.webp": {
+    "source_sha256": "14a2e02d26f1b66d904c97b71a54a5522ac56008bf2dbeaa56d32f853544128b",
+    "thumbnail_sha256": "11912d1cc70ab13dec112b0766d352da2a89acc2b3afe6435094d20ddfe68ba6"
+  },
+  "/poses/mountain-pose.webp": {
+    "source_sha256": "4b0148522d1bbbb237c0f379f3b5cb1ea18f472f4ff3da3f4bef0d784d9af3ec",
+    "thumbnail_sha256": "1942f7764d87a99563125fc7d85cf483d082b358d79a02c1aaf38ed5d95d7977"
+  },
+  "/poses/neutral-stance--back.webp": {
+    "source_sha256": "c35669968aea603555d2c85aa83085a9951ad404195b18fcb297ec5f2cdfde62",
+    "thumbnail_sha256": "854eb054833bc7816e9b3bda3c082cc028c66cca74ed61a6b7dda6438838a862"
+  },
+  "/poses/neutral-stance--side.webp": {
+    "source_sha256": "e2c192f230beb063cbb9c05063b5b8178474b111db473277c59aba41d666099d",
+    "thumbnail_sha256": "b9acbaab3faf5c7abbab462c4f5e2b4db993a743c25b13620501b3156592a62b"
+  },
+  "/poses/neutral-stance.webp": {
+    "source_sha256": "5bffe7240616f2e4411f0f6fa7f9094ba3ef1033f5dd9cbcb0725e06740ca220",
+    "thumbnail_sha256": "aa19c4172fcead9c7b12ddd7eaacd61ce9c2f6b8c8f98858d3403cd5d6632f1c"
+  },
+  "/poses/one-knee-down--back.webp": {
+    "source_sha256": "d21042c1a9f815aee246066cd458200aa9e2911acc5db3b888058e520d6630fb",
+    "thumbnail_sha256": "231ee2e6884b32dcaf145796b89d31b5162083b7874e68808ee50659831c6c1f"
+  },
+  "/poses/one-knee-down--side.webp": {
+    "source_sha256": "ce9087b70afcdce1b87c1b43eb4555f7f68f516bb41f6c87e9236782ff296f15",
+    "thumbnail_sha256": "4361fecac728736bd4856f9060b253ab60b7e530e5843967ddc3c6ddf1f5dbf7"
+  },
+  "/poses/one-knee-down.webp": {
+    "source_sha256": "b8a7bd0c6283f81bf1b2189196b88079205d6c8b3c2327a3a19a29426daa6ef6",
+    "thumbnail_sha256": "b0ed76ad33ce1d08b8046e86bd6a9bcf9923a5996e2360278ddf16e2d8d34a7e"
+  },
+  "/poses/overhead-stretch--back.webp": {
+    "source_sha256": "c147de397a93afc0953bd51cadaadf6b3f10254fc7a476494c20758bfa00d881",
+    "thumbnail_sha256": "c81104cf3a49da08cf7655cb97e6fbb35bc95e3cd7742c5bb47fc75d8fb243e0"
+  },
+  "/poses/overhead-stretch--side.webp": {
+    "source_sha256": "9dc3411e5981bd3ffe15e25e557475d511342a6c09b6ddc4c2e53d1c3b63c9f8",
+    "thumbnail_sha256": "fb8316911b2b729c8043c1f596504d69d8d2939bee69b7ff0613834f1dec53d6"
+  },
+  "/poses/overhead-stretch.webp": {
+    "source_sha256": "15c2a5060e0220f728cf0f1e21bbcc893958a155857df852b5f7527c3406b36e",
+    "thumbnail_sha256": "224ad2bb8ca2615d8c028b0d84c8a1632e8e4ed35a61195e774326835737e4ef"
+  },
+  "/poses/raised-knee-balance--back.webp": {
+    "source_sha256": "7ce63f9770c3052293e8af80f414eadc600f22f2fc074b3ca0d5a9dc2609cb18",
+    "thumbnail_sha256": "100d647dcedc56b1cec82b750df21c0d1c2643f5b4aae2447632e13f431ca46b"
+  },
+  "/poses/raised-knee-balance--side.webp": {
+    "source_sha256": "aafebd07e4b2c490b0bbf407bdcbdec55406f8dbce3edfaf17c5dcbfcedfdae8",
+    "thumbnail_sha256": "1320d6ae7148ad196871f06500c51f28294ceedc97aa1e6db3b8e2e14717b928"
+  },
+  "/poses/raised-knee-balance.webp": {
+    "source_sha256": "13736165526f7da240ef12968b13ff39f768040e37c6eec96680c1b6256493d2",
+    "thumbnail_sha256": "7ec84e608b890b69b001c9d5132065b91f29ff8ebf54789d5ceb15c7e14db172"
+  },
+  "/poses/reaching-forward--back.webp": {
+    "source_sha256": "72e95a85d13439cf4cb681bf9cf3d608d6d6ac8b0ee93c10b5d58b7b2d2183d7",
+    "thumbnail_sha256": "044be7d4f7604891cd4f784cdddbf0572c608bf50f9aced1c8df23cf4987e9e4"
+  },
+  "/poses/reaching-forward--side.webp": {
+    "source_sha256": "4aeb8543ce9e1b63c679b04537f734efd9b1fcb1c16342ce40e1f32fad113361",
+    "thumbnail_sha256": "89bcbab4240c5b2da308804d90718a0686458eae06e9ab70829b2bfb4293fe61"
+  },
+  "/poses/reaching-forward.webp": {
+    "source_sha256": "4c60ca285785744d81e6270b986ecf06a290b4c81234ec0e2a3fd922e876f229",
+    "thumbnail_sha256": "00dc43d46fa2500aa65f76c93dd5b00685bc0d16752727ab0263bee8968eeaaa"
+  },
+  "/poses/reclined-knees-bent--back.webp": {
+    "source_sha256": "1e9b3f0facb58ab2c8bbc55618fefd6f5803196c38ca48140ea23be201f62991",
+    "thumbnail_sha256": "bca7660e793b9f80e80a294317155897a5adf650ef8526c8370381c1732cdebd"
+  },
+  "/poses/reclined-knees-bent--side.webp": {
+    "source_sha256": "413d1daa7559fbb390a4bb54c5a5ce4cf4484d6570db13a5319be9589f53e9ed",
+    "thumbnail_sha256": "69e7f43b8f371c796d63584047ed89940e902fe42cc414213c6e3128fc1efefd"
+  },
+  "/poses/reclined-knees-bent.webp": {
+    "source_sha256": "3f1bf3f477f0cf35146a290249f18ba704fd404bf4204ac073d29c6fa7b52bdc",
+    "thumbnail_sha256": "93d607aea8ca0ad5f8a67ae8fb4a2d1739cc938ffb37c6cb2ac549ef092e754e"
+  },
+  "/poses/running--back.webp": {
+    "source_sha256": "c15c6da23b9492c81e912f20ac9d8541750bfe82f7cf50b699d3906f9af106b2",
+    "thumbnail_sha256": "954b6cdbec812c320e1557ec99bb127a97cbacc81bd52fb8a528c08b242f7489"
+  },
+  "/poses/running--side.webp": {
+    "source_sha256": "8a54e55ca9b5587439b64b6808eec5b8b99280c2147444c354647c283236c822",
+    "thumbnail_sha256": "faa63541ee074c6195a0e1e601c8034454f5c29bedc026a222e0c01f61a960c6"
+  },
+  "/poses/running-stride--back.webp": {
+    "source_sha256": "84d4d5367cd98d092ab1f307d1fc6d352741bd9dd3a1f9e8a532422d60749fea",
+    "thumbnail_sha256": "50875d14e574fc428143bcd27a456bebe697753a13efb2e4fc2c8aeeeb0fcfa7"
+  },
+  "/poses/running-stride--side.webp": {
+    "source_sha256": "aad41887f7d20d88316effc32e6f32d6dbec36d58474620142fef0bfd13a6463",
+    "thumbnail_sha256": "e7c7d9fb1998b9e5bc593f6ae1ac45b2f70bcdf943d7a326a4f816b62a291fbb"
+  },
+  "/poses/running-stride.webp": {
+    "source_sha256": "c367ceeb7ec35dc99dc69d52a148bd34a8d46b1565c968f2ebeb19a692ca35aa",
+    "thumbnail_sha256": "dde3f20522a4ea1694151ae9debacdbc29781c349e981801ed46ad032ef2e32a"
+  },
+  "/poses/running.webp": {
+    "source_sha256": "237b8e1b33f84339957847c616c1587cff8dd922972e1312ead302d473747117",
+    "thumbnail_sha256": "d3d9edf5ef247c04488744f3ddb0b8801656cc93f7617b6eb7cb05b57a6cb9fe"
+  },
+  "/poses/seated-crossed--back.webp": {
+    "source_sha256": "8e5b8a3a323b90c080053ed703d3b142c8a41b767b09381a6b6b574e652ee219",
+    "thumbnail_sha256": "2335fcf7b0d9f9bc7f85197c27b9307239fff507ea253eb42d95dda6d102f6d8"
+  },
+  "/poses/seated-crossed--side.webp": {
+    "source_sha256": "a00f1a4b144dc174c4a1f2e10522a792b6e3f44359a2fd7ceb8336f06cdf5a12",
+    "thumbnail_sha256": "f73703dbeff1b734dce5e9c66dae312efd7290259a8ee32fb02abb4f2001ab9f"
+  },
+  "/poses/seated-crossed.webp": {
+    "source_sha256": "b4f096132d51729d5f1726db6803765c2d77cbef460d994e887c729f24df282a",
+    "thumbnail_sha256": "7d53e5391795f5db400fbae42993ed2f3a7828aa1af74fdd1d39328bdc7244b6"
+  },
+  "/poses/seated-forward-fold--back.webp": {
+    "source_sha256": "3510e18d0f0194200471225663e531f75c986e538ab80e3be2911741413e464c",
+    "thumbnail_sha256": "5d65dfb1883fd706c144cefefeb78955a4f4e9a74a8dbccc5c17f93c003a41d9"
+  },
+  "/poses/seated-forward-fold--side.webp": {
+    "source_sha256": "db8a6effee6dba1f861bcba49469f9cf64e41f0f76884811c39c4da7db300526",
+    "thumbnail_sha256": "b1f726951aa627a569e1f60b73d5eb1315305eb1f02011bccb93de3cbc77f9ed"
+  },
+  "/poses/seated-forward-fold.webp": {
+    "source_sha256": "0f9d86cd7a49f5a545aca548375964f38dc12dddba9f783cdc6e3736f285916a",
+    "thumbnail_sha256": "3acd36f51190cf366a7b8e72999ca33845613568014456672f238e71052558eb"
+  },
+  "/poses/side-lunge--back.webp": {
+    "source_sha256": "a92ab4d16f1e6262937d6e28b0f7067c004fe2c027fff5088d3e9e779044c155",
+    "thumbnail_sha256": "d131c0f48ff4771b23edfbe0e740f393fbdba17136645c0dcc7002e0cd1cda81"
+  },
+  "/poses/side-lunge--side.webp": {
+    "source_sha256": "6459272468cac32bf7daaeb6d28eeb223fe00cf886c8f976db0d0b6100a6d958",
+    "thumbnail_sha256": "176fc8b283fe19023a3829567ec5ce5476ac5b5997853263e02ef0c4ea6e9cae"
+  },
+  "/poses/side-lunge.webp": {
+    "source_sha256": "61c62e27d6bcaa19d1d505a8f6661ae13a2d61ee66bee7eabbcbaf7ff7af389c",
+    "thumbnail_sha256": "e53d6b48e995c63b2b8dddb634e0107186917308ff0d7410f73eb0d9d42dca8d"
+  },
+  "/poses/side-recline--back.webp": {
+    "source_sha256": "da1d5a83d1dcdc23129201b1bc7baf453fd60a05ec0926905dc26337fa38249f",
+    "thumbnail_sha256": "ad292d6733cba198c6f4a57c19d26537ab2bccece8797cd88649ae512bb5d909"
+  },
+  "/poses/side-recline--side.webp": {
+    "source_sha256": "b8d36cb0f3aa8190048e0ce5c281c6a83088ad21a0893820e1cfd0dab26b7a1c",
+    "thumbnail_sha256": "311d39bf73b5bd6638c7a2b15d558445df56789097f2d70d73fc246fcd24fc3a"
+  },
+  "/poses/side-recline.webp": {
+    "source_sha256": "0dcaf21611e6a716ede3fefe5a2989346e850c733caaced5001518cddcad0719",
+    "thumbnail_sha256": "f6769de47aa4e8ea23c559bf7798e66ec252cd410d59a00d422b100fc1319cee"
+  },
+  "/poses/standing-arms-crossed--back.webp": {
+    "source_sha256": "0d5844ac7c868b0341e346c322c53f84b4c62f2f02f2b72369a4f9401b1bdac2",
+    "thumbnail_sha256": "cb5e185bf542a52b43ba963d5629e19e0c322ee51634b3e6c8b8cf64fc6922d4"
+  },
+  "/poses/standing-arms-crossed--side.webp": {
+    "source_sha256": "0b270a0b8da7cbde94c46f580c78f7bd09a4b2c46421693ce513e1cefce4c51f",
+    "thumbnail_sha256": "e4b792728f5aa9ec2c1923a528f989281aa950f1c50e876af79b90b15f7a65cf"
+  },
+  "/poses/standing-arms-crossed.webp": {
+    "source_sha256": "d5663da335841da2df78021a1b62d9c66053c2d5c9d7992537978743c6720952",
+    "thumbnail_sha256": "db1d77f87f1eb5b4b3a01f73ec0453378ed2649e2b4d33839ba81eba9cd4e8be"
+  },
+  "/poses/standing-leg-hold--back.webp": {
+    "source_sha256": "798f6220b30d4e3dbb014b2961ee829d08bf026d81f2d3bc0ec90068c3dbf5fa",
+    "thumbnail_sha256": "ec99dd6647d4cb2b2fabc81116477ce6fa630a1da048dd19c593c693f39de223"
+  },
+  "/poses/standing-leg-hold--side.webp": {
+    "source_sha256": "1da52a7f9bbab93a3170fa0f8f739134d2a83a45fbafd739cdf38638ac77a737",
+    "thumbnail_sha256": "029644d1cbdb96f4cf0cb4549653cecfa05bf302ce52c5ab4373fa6762bc03e2"
+  },
+  "/poses/standing-leg-hold.webp": {
+    "source_sha256": "5996cca7d6d9fe971fa034e3e49019ec157c6c65b24e623c76111d317115e1eb",
+    "thumbnail_sha256": "3c734336565153cec2c49358ac3c5647d83385046d747b9cf45d7b0fad5272f7"
+  },
+  "/poses/standing-t-pose--back.webp": {
+    "source_sha256": "c14a46cec5f0baf5897ee7c2e4da7ebe353baec9361902599beea59bb55f9b90",
+    "thumbnail_sha256": "dc8e2a0ffc46086e142ff25e2d231e7cf532cab8ef90d20e5d498af52cfcba73"
+  },
+  "/poses/standing-t-pose--side.webp": {
+    "source_sha256": "e50d8bd50a339958c9f0b3c87c6b17d8712391b58c5e28ce3dc53475b375d4d2",
+    "thumbnail_sha256": "7dd23684f5034cb966f06c3d5dfec08865f86a0cd8cbb5ce789b726d2149e599"
+  },
+  "/poses/standing-t-pose.webp": {
+    "source_sha256": "23859c2903a7420dbef40745d421ca04bbc7ac78c14d03a31cf49a935d7df558",
+    "thumbnail_sha256": "adc59f42461d3ff475e8a85a9377c3f025321993041119088821c1492657e6cd"
+  },
+  "/poses/stool-crossed-leg--back.webp": {
+    "source_sha256": "2c1661b239084da7efaa831b24715ec005cbd11f9f6c064abf47dd41a8bf3945",
+    "thumbnail_sha256": "33f99ac42213bc6570b17e71baf79359b86197c26771a4e94f9ae6dae8a53bec"
+  },
+  "/poses/stool-crossed-leg--side.webp": {
+    "source_sha256": "4bb28aaf3be25a415680c3bd24d9c8afedaa98bb6f17d8a1599352d4494540ba",
+    "thumbnail_sha256": "164549c6534197df8c83d2de3c0829f84e16d3a911f3e5058205de5c9db7bc5d"
+  },
+  "/poses/stool-crossed-leg.webp": {
+    "source_sha256": "49e60a1aee08e0027b6214bc63170f1a910eac9e37268664c413b23aae240e87",
+    "thumbnail_sha256": "e2153097304fff5758e225b215ee55a3acd12f597f7413fa29a950ef96b394af"
+  },
+  "/poses/tree-pose--back.webp": {
+    "source_sha256": "b68ade5b85c5b9f6d92ed80a4709a29ff6fc70eeec1c909f0b9280088374d502",
+    "thumbnail_sha256": "a65572a7e731928429939ebc6d2e63acece5a26e78f77d4fa285899b52302dcc"
+  },
+  "/poses/tree-pose--side.webp": {
+    "source_sha256": "2e627f743da077632dd1eb62d5a9890f0a56e44d409c75dfe46499185b299541",
+    "thumbnail_sha256": "22d6beb0d7d8b9f3ea36ac9467f8da08cf7c3e49f48c796df088f76f5a1e9330"
+  },
+  "/poses/tree-pose.webp": {
+    "source_sha256": "b537229150771efaeb8fd7890413b6a77f02a5b93a0e03cd864fd7ad0cbf7254",
+    "thumbnail_sha256": "2c42204833951fc1d631488b4b5a479a18b74b46b7163f03323e911b3c30506e"
+  },
+  "/poses/triangle-pose--back.webp": {
+    "source_sha256": "dfed36a51e3bdc51abc4545fd416c9b921f705d9136a1de3ec6c7f043c55d8a8",
+    "thumbnail_sha256": "f90253e4995e86cabf2cb7a8925758269c569038759566d0078fc406ba6f2676"
+  },
+  "/poses/triangle-pose--side.webp": {
+    "source_sha256": "6f7925b4011d19d2d4725a83acd9e50d99d3dd3173afa03c8692e63beecd4f27",
+    "thumbnail_sha256": "61197f966942378a8a280385ea13f2d32db17749062021d9dbfddf2d64a964dd"
+  },
+  "/poses/triangle-pose.webp": {
+    "source_sha256": "f7bb7584332bd7917a7bbc10304180a168651f36f76b7096fd8382914a731793",
+    "thumbnail_sha256": "b55b0ea41c2b1c823b4ec56f66396598f256bf81eb40744cf6e5b6f03f547bb1"
+  },
+  "/poses/upper-1--back.webp": {
+    "source_sha256": "3f974500b164ea63e18f4beb06f914963c0a9a3878c77d51a7771dfd27e1a319",
+    "thumbnail_sha256": "d8b20545e4e987e8449ecaaa6241f008d5d7470a824fee05bc67698c0b51f156"
+  },
+  "/poses/upper-1--side.webp": {
+    "source_sha256": "8139a51c75a820245604591c2c013ad2ad9ea9d261a78295c39619ba58256690",
+    "thumbnail_sha256": "8ef9000d1e9794459d3deea5e7304d40a2cbe3a5c241a13ec5e4a9991c99ed8c"
+  },
+  "/poses/upper-1.webp": {
+    "source_sha256": "62a4180b5931cbcb0d64a59baedc64968cbd19030fe7992e65767ecc651afbc0",
+    "thumbnail_sha256": "c440267c1d517ff143ada662caaf3b2de9902e061a9902c0df6ae75be76d184b"
+  },
+  "/poses/upper-2--back.webp": {
+    "source_sha256": "f7a792078aa14ac7c303d84096fb0334af2dde5b13264aff2da9cdb62bac1e99",
+    "thumbnail_sha256": "0df0f198e0fc983042d32853b1fb717fab3b5729db61512aec0b9b6e957df07c"
+  },
+  "/poses/upper-2--side.webp": {
+    "source_sha256": "5be530004839a797713c18afa31e0e8444a267e21e6e337a8111175c1983a365",
+    "thumbnail_sha256": "a280fe4118a8e642436b594441f33e046d63a590af35ee98d5b974cbf519fe5a"
+  },
+  "/poses/upper-2.webp": {
+    "source_sha256": "b10f2ca6a3f5bb6317e4a155714ee21af4c67e4b94be7dd34d5167740d98d7ba",
+    "thumbnail_sha256": "b8aca10ebe8a23ba995ae8b05e73dae6aa7a81bb305cef8c451b809b65fd49c0"
+  },
+  "/poses/upper-3--back.webp": {
+    "source_sha256": "6ed859e599ff48f734b4eb3b0cdb6952e566d33296fdc11ed60536d635b55ef2",
+    "thumbnail_sha256": "7211828bc50b53d29f4894f147f0614797e7adaa5c1fcf6dec68ceb1918d2d2e"
+  },
+  "/poses/upper-3--side.webp": {
+    "source_sha256": "5091a2128e99ce1601aabd600236db34e8a19dea22b8a7d2f7ae62b2b5f98342",
+    "thumbnail_sha256": "df6d0418f17420ef00ed2e8d6636f708462bd0b21598cdbed6d80d8e0ca96621"
+  },
+  "/poses/upper-3.webp": {
+    "source_sha256": "7f1ca9b972f8f678ad5bf4a01f6ee0cb20cb9cf9e7f19af78c632a97ad2eef48",
+    "thumbnail_sha256": "1e9c7f743f5cd926ef84f89bfb8d09d26b4188073aaa50d96ee3baa569d68eda"
+  },
+  "/poses/upper-4--back.webp": {
+    "source_sha256": "2b91537b54b59feda12231f227b45fb9170274ab2bf5385ccd613b55ab305ba3",
+    "thumbnail_sha256": "f2097b6d4f97467e086ac71eaeaba99e3dc0fde0a167bb82fdcf61941e2dc4ae"
+  },
+  "/poses/upper-4--side.webp": {
+    "source_sha256": "5155a176299276e11a59539668f21411343feed884682d4ea20018cfc3f469ce",
+    "thumbnail_sha256": "c1b86f570fbcf737734e40c8bd25efa151af65b40c64d0f26cc5f0aabc11db1c"
+  },
+  "/poses/upper-4.webp": {
+    "source_sha256": "2a9e8234d13dcee221997ce1f0ee0613e84840b3a1a74abd6761f032f3b45e32",
+    "thumbnail_sha256": "f54cf5a08e12963a2d185b5a665edcefe2067afd05793666b4645d7ffd53785e"
+  },
+  "/poses/upper-5--back.webp": {
+    "source_sha256": "5fe386df5a3bd1ad0b97a499b4e0d107697624174b5fd1edc2a536b7c69391f2",
+    "thumbnail_sha256": "2344750018d7b2183931de1706c787a77d11353c57d65c1f51a0200ecf6a1b4f"
+  },
+  "/poses/upper-5--side.webp": {
+    "source_sha256": "85cc2339bda4357b4fc5ed89455f7c2561ebd85acfd3ef2725d7b051dc712789",
+    "thumbnail_sha256": "14699ddb74e76eccde77dbcd157c45842c5b9e3bbb8ebb7b15c2efa348c3df27"
+  },
+  "/poses/upper-5.webp": {
+    "source_sha256": "6c62f90f65855f50df5a3612d4629ac56d8137a96a8ba2f328341fec4948ab8b",
+    "thumbnail_sha256": "0d2bea3a108431b07d0cdb9161d31c88290e81896c29396837966ed523101d35"
+  },
+  "/poses/upper-6--back.webp": {
+    "source_sha256": "30fc80a631a4ccfd117b219ac081c6373ebe18e4e87615f9d06b9931df700603",
+    "thumbnail_sha256": "a311d8bd0c98ed4b3142ff7212fe6f24015ab9d845bbf21d09726e2f71db4f02"
+  },
+  "/poses/upper-6--side.webp": {
+    "source_sha256": "82d3f860ecd4ba5ad07da0166676c88e4678d6a27ac5c6a677ff902c16474757",
+    "thumbnail_sha256": "e3868874747bd461eeae59e3947062db879cecd46cf34d46640331998fbd5e1c"
+  },
+  "/poses/upper-6.webp": {
+    "source_sha256": "d62e98b95fbd65c71b7283920dec38c641cbd1db6e1d22f2901a4e283bf763af",
+    "thumbnail_sha256": "2b41a2fc6be55db34e94f3900a5c66a16c153d896d34572b93a5af83da4a39b8"
+  },
+  "/poses/upper-7--back.webp": {
+    "source_sha256": "2b1e6c3e74fbabefc51b53254690118215f7aa6d4108692b1a85c8ffc91746a9",
+    "thumbnail_sha256": "9f74cab5a0b35da8fd7435746017afb8e91fc3b870a49f3f42ca3836e6d83055"
+  },
+  "/poses/upper-7--side.webp": {
+    "source_sha256": "7328beddc73ded6ae71cb9f1498e7f71edcbeb792014305f77a022ce224c3d8b",
+    "thumbnail_sha256": "70ba41d9a1a37e7c114276283d2dc360c6968f4095451e84afc8a9942f9ad37d"
+  },
+  "/poses/upper-7.webp": {
+    "source_sha256": "f56ee70f97e6da1c4ba78187191e359ace23ec940ce830d90992d7edc2c6519b",
+    "thumbnail_sha256": "e4877a026d36b926bf303e37d7c1958c757447d16e9d354dd7622afd374eb804"
+  },
+  "/poses/upper-8--back.webp": {
+    "source_sha256": "8eb7131e8dabbc626c51be748fe966079cda1e415adf8549bc957e39c2fd7a9c",
+    "thumbnail_sha256": "fb79cee449116baf343209cf193f780c03ff1916915745c722624b1368c8cb8a"
+  },
+  "/poses/upper-8--side.webp": {
+    "source_sha256": "48e8ba905a8ccbef735a615d6fbac56343e14ef1472609788312797d10fb6b03",
+    "thumbnail_sha256": "7e5231c57c33757e7fd091d4d74fb026961ac46bd406f7259043caeb4d7ee053"
+  },
+  "/poses/upper-8.webp": {
+    "source_sha256": "e6084a180ed4cc78877b87cf957599513aaa55fdadf48e8887ee2540b2e76d4e",
+    "thumbnail_sha256": "d9b1273a069555355b4c7880fef4abb7f1abab2e590ea08acf20243bfe75aee0"
+  },
+  "/poses/upper-9--back.webp": {
+    "source_sha256": "53e84369be549736838fcaac422075fda6d2a0eb982cf419f46e424e97c7f449",
+    "thumbnail_sha256": "94e6dd41e7486f203992b761ab4e528313eba5556174aa42bba0378557811077"
+  },
+  "/poses/upper-9--side.webp": {
+    "source_sha256": "7017cdb26510f030d9b92c573676531bbc7bbb3ee1cf0b4279576c15cd11475d",
+    "thumbnail_sha256": "c54eb1edf814e3110a3b2307d84b86f08e6cfe877c71d05e4b730752a202866e"
+  },
+  "/poses/upper-9.webp": {
+    "source_sha256": "4588670806df7e2b73a6bd779ae567f555486f0bad7d67e19682b4f867194400",
+    "thumbnail_sha256": "052bb910533726a27a572d423ddc4f3ea254be5321f3aa8b63deb577ffe52994"
+  },
+  "/poses/walking--back.webp": {
+    "source_sha256": "4dd293392b5e458990b7edcd3df1f1435df02a4e6d590895640a50ea2cd45976",
+    "thumbnail_sha256": "a01d952617c79c50c75c2f1cf70750a002a9412c9af5a294b52daa74dda2dcf8"
+  },
+  "/poses/walking--side.webp": {
+    "source_sha256": "b3e2e256950979f83f1354df4dcf68e69b868f070c36ecfb6f7817e54a57b937",
+    "thumbnail_sha256": "bbdf6fb48325079158c9237703f24dd6ce46f4747878248ae2fa0ad56f1b29a6"
+  },
+  "/poses/walking-step--back.webp": {
+    "source_sha256": "b62bfa3befe462e7f7ede148a3cb2c26099cfbbb69e5103b0cca3207afb8ed8b",
+    "thumbnail_sha256": "6fab3812744c51e6b8ee2c29026c33e6f334aa9e89a6e2f0f42cad31fed7b20e"
+  },
+  "/poses/walking-step--side.webp": {
+    "source_sha256": "8e36896ab30ab0d3658a514290d020587dca1cacc846f6df6957d408452a56f8",
+    "thumbnail_sha256": "c7aa8b355544a840df6229d4b9627837c5441fcc6904a53de924a4f27046d1cd"
+  },
+  "/poses/walking-step.webp": {
+    "source_sha256": "78f6ad40bd42aa08d7979385c84065673bc6a6f3a1f542514387e002e28402bd",
+    "thumbnail_sha256": "cb1b910bf30e15c82b81f40bff2dd3e0e33b4f9fb9bba31f51735fb26572b81b"
+  },
+  "/poses/walking.webp": {
+    "source_sha256": "c5e88e858e2b4b4877a72c5048ad1b998de3445c67acdcb2fa8c77d1af6f6d65",
+    "thumbnail_sha256": "5acae11eb56c0b98061d2541b0b582bda018a1d22980125d0649ebc15a941218"
+  },
+  "/poses/warrior-two--back.webp": {
+    "source_sha256": "fe844f6386af738341b7250b2bf96345a072ce1ea6221720f017bea79e2e67e6",
+    "thumbnail_sha256": "36004a9f9a1035316c34f3caffd0b3149b6a9b84ddde0105c5833f814c856848"
+  },
+  "/poses/warrior-two--side.webp": {
+    "source_sha256": "79adb590c3c5ffeeb902d342f1fe30f65edd242d37c8cb5ab7129ac9e2acefb7",
+    "thumbnail_sha256": "d20423bc6c771ef342681c5eb9470ac6e1c83fea088b16aa27371b979310f412"
+  },
+  "/poses/warrior-two.webp": {
+    "source_sha256": "bbe2313c7d6a68f5f13f30b5f87ed31328383a1de4f2ee95a78f00cd0c060421",
+    "thumbnail_sha256": "66115bb13492efa761551d74ba14c50986aad598ff164e9ef2defddc6e002a99"
+  },
+  "/poses/weight-shift--back.webp": {
+    "source_sha256": "ea09f06d13ae00ca7b117fe6a872e5cb4313f5b412a25e03fffddc498b8421d8",
+    "thumbnail_sha256": "936a5d931363b28265c82fad9cc9691fb6bd418570691525a8c6b5cda8d9d7a9"
+  },
+  "/poses/weight-shift--side.webp": {
+    "source_sha256": "27fd6fcfd79b23b399d5969b4bcfd09edc500eef3dae58d4bfba27ff8514e2a0",
+    "thumbnail_sha256": "111872d088c2e54f7906be916198dea999b9aaeb3e904ff06f8b4f3254d8fd3c"
+  },
+  "/poses/weight-shift.webp": {
+    "source_sha256": "800cb70a19b08c5bdba838ac22bb1befc295438cd24807ac18c04f0098846247",
+    "thumbnail_sha256": "1d5fe4353a819bc63d87c679b19707a99f804bdf7147717fec782add664b4f54"
+  },
+  "/poses/wide-hands-on-hips--back.webp": {
+    "source_sha256": "0b2bae5eae3895b4cab54281f2ecf8fc682351077f90ae7c7c8b5c55c2401ddf",
+    "thumbnail_sha256": "958e9048dcdd398ea06e1ad8d1059ad8caf442ed296d3cbec3c84120ec6530fc"
+  },
+  "/poses/wide-hands-on-hips--side.webp": {
+    "source_sha256": "7c8bf67f8fa50f7eb8f4285ba7826aa3fc218b482b9183cf034867c170d16cef",
+    "thumbnail_sha256": "fa66cc714932176053e1cbc85731f3f2d4850b05ee52010b7c6418e1351f7b91"
+  },
+  "/poses/wide-hands-on-hips.webp": {
+    "source_sha256": "1dea951cf3b3256504f683c22dfe0cbe6bd5b8b2d9b85cd72b1a57a50751b9ab",
+    "thumbnail_sha256": "3469fa836a373651671a2865888ed9b426f059ab540ec209d2fb753a63d78042"
+  },
+  "/upper-body-studies/chin-on-fist.webp": {
+    "source_sha256": "98cfe229ccccd8a9af4aea9352a07d5ab5a41fc42a59dbbf8c1dfa310f9d9419",
+    "thumbnail_sha256": "15480286591ebb997a742703cb528140f8cd01d3a9806a08385423ed69ff438f"
+  },
+  "/upper-body-studies/folded-arms.webp": {
+    "source_sha256": "4c826ffba52bd8714ba2c02cb421698079195371332ded043af1b6d485080167",
+    "thumbnail_sha256": "06457f03e4c0c53414db4766723d5df92e422cc94579030e3662de6ef53262d3"
+  },
+  "/upper-body-studies/forearms-on-table.webp": {
+    "source_sha256": "07c79a5a531af12b43f25398de1c9513346df434128c3edf59c3e5377062450f",
+    "thumbnail_sha256": "b1d8ba87cd4b3d59164b4a634ba78782aa610ba0860329ee3c21428c230e18d5"
+  },
+  "/upper-body-studies/hand-on-shoulder.webp": {
+    "source_sha256": "83fffeb5af246e6de008a8badbe51b490b60badcf48f672135435ab892043379",
+    "thumbnail_sha256": "25948f693d07320b160a90a00e4552539bf611e5030889822f15b71ad84da3ff"
+  }
+}

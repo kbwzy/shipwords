@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  POSE_BY_SLUG,
   POSE_CATEGORIES,
   POSE_CATEGORY_BY_SLUG,
   POSE_IMAGE_HEIGHT,
   POSE_IMAGE_WIDTH,
+  POSE_SLUG_REDIRECTS,
   POSES,
   POSE_VIEWS,
   poseCrop,
+  posePathRedirect,
   poseViewAlt,
   poseViewImage,
   poseLibrary,
@@ -17,6 +20,28 @@ import {
   type PoseCategoryEntry,
   type PoseSeries,
 } from '../src/site/pose-library';
+
+/** Opaque file ids that now have descriptive public slugs. Image files and generator search still use the id. */
+const EXPECTED_SLUG_RENAMES: Record<string, string> = {
+  'upper-1': 'chin-on-hand',
+  'upper-2': 'upper-over-shoulder',
+  'upper-3': 'upper-arm-over-head',
+  'upper-4': 'profile-portrait',
+  'upper-5': 'hand-on-cheek',
+  'upper-6': 'upper-folded-arms',
+  'upper-7': 'upper-gaze-aside',
+  'upper-8': 'clasped-hands-portrait',
+  'upper-9': 'forward-leaning-portrait',
+  'expressive-1': 'fashion-hand-to-hair',
+  'expressive-2': 'fashion-full-look-back',
+  'expressive-3': 'fashion-seated-on-block',
+  'expressive-4': 'fashion-one-hand-pocket',
+  'expressive-5': 'fashion-dress-hand-on-hip',
+  'expressive-6': 'fashion-turning-dress',
+  'expressive-7': 'fashion-crossed-legs-pockets',
+  'expressive-8': 'fashion-stool-forward-lean',
+  'expressive-9': 'fashion-pockets-looking-aside',
+};
 
 const EXPECTED_IDS = [
   'look-over-shoulder',
@@ -166,18 +191,68 @@ const paragraphs = (pose: Pose): readonly string[] => pose.paragraphs;
 const allParagraphs = POSES.flatMap((pose) => pose.paragraphs.map((text) => [pose.id, text] as const));
 
 describe('pose library shape', () => {
+  it('uses the observed Warrior II reference wording in the page title', () => {
+    const pose = POSES.find((entry) => entry.id === 'warrior-two');
+    expect(pose?.title).toMatch(/Warrior II pose reference/i);
+    expect(pose?.title).toMatch(/drawing/i);
+  });
+
+  it('uses the observed T-pose reference wording in the page title', () => {
+    const pose = POSES.find((entry) => entry.id === 'standing-t-pose');
+    expect(pose?.title).toMatch(/T-pose reference/i);
+    expect(pose?.title).toMatch(/drawing/i);
+  });
+
+  it('uses the observed neutral pose reference wording in the page title', () => {
+    const pose = POSES.find((entry) => entry.id === 'mountain-pose');
+    expect(pose?.title).toMatch(/neutral pose reference/i);
+    expect(pose?.title).toMatch(/drawing/i);
+  });
+
+  it('uses the observed crossed arms reference wording in the page title', () => {
+    const pose = POSES.find((entry) => entry.id === 'standing-arms-crossed');
+    expect(pose?.title).toMatch(/crossed arms pose reference/i);
+    expect(pose?.title).toMatch(/drawing/i);
+  });
+
+  it('uses the observed triangle pose reference wording in the page title', () => {
+    const pose = POSES.find((entry) => entry.id === 'triangle-pose');
+    expect(pose?.title).toMatch(/triangle pose reference/i);
+    expect(pose?.title).toMatch(/drawing/i);
+  });
+
   it('holds exactly the 67 gallery poses, in gallery order', () => {
     expect(POSES).toHaveLength(67);
     expect(POSES.map((pose) => pose.id)).toEqual([...EXPECTED_IDS]);
   });
 
-  it('gives every pose a unique id and a URL-safe slug', () => {
+  it('gives every pose a unique id and a unique URL-safe slug', () => {
     const ids = POSES.map((pose) => pose.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const pose of POSES) expect(pose.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     const slugs = POSES.map((pose) => pose.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
-    for (const pose of POSES) expect(pose.slug).toBe(pose.id);
+    for (const pose of POSES) expect(pose.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    expect(new Set([...ids, ...slugs]).size).toBe(ids.length + Object.keys(EXPECTED_SLUG_RENAMES).length);
+    for (const pose of POSES) {
+      const renamed = EXPECTED_SLUG_RENAMES[pose.id];
+      if (renamed) expect(pose.slug).toBe(renamed);
+      else expect(pose.slug).toBe(pose.id);
+      expect(POSE_BY_SLUG.get(pose.slug)).toBe(pose);
+    }
+  });
+
+  it('keeps redirects for every renamed slug and ignores current paths', () => {
+    expect(Object.keys(POSE_SLUG_REDIRECTS).sort()).toEqual(Object.keys(EXPECTED_SLUG_RENAMES).sort());
+    for (const [id, slug] of Object.entries(EXPECTED_SLUG_RENAMES)) {
+      expect(POSE_SLUG_REDIRECTS[id]).toBe(slug);
+      expect(posePathRedirect(`/poses/${id}`)).toBe(`/poses/${slug}`);
+      expect(posePathRedirect(`/poses/${id}/`)).toBe(`/poses/${slug}`);
+      expect(posePathRedirect(`/poses/${slug}`)).toBeNull();
+    }
+    expect(posePathRedirect('/poses/mountain-pose')).toBeNull();
+    expect(posePathRedirect('/poses/category/upper-body')).toBeNull();
+    expect(posePathRedirect('/poses')).toBeNull();
   });
 
   it('keeps every generation prompt identical to the one already used on the site', () => {
@@ -392,8 +467,13 @@ describe('consumer contract', () => {
       const alts = POSE_VIEWS.map((view) => poseViewAlt(pose, view));
       expect(new Set(alts).size, `${pose.id} alt text`).toBe(POSE_VIEWS.length);
       expect(poseViewAlt(pose, 'hero')).toBe(pose.alt);
-      expect(poseViewAlt(pose, 'side')).not.toMatch(/front view|side view|rear view/i);
-      expect(poseViewAlt(pose, 'back')).not.toMatch(/front view|side view|rear view/i);
+      if (pose.id === 'look-over-shoulder') {
+        expect(poseViewAlt(pose, 'side')).toMatch(/side view.*looking over her shoulder/i);
+        expect(poseViewAlt(pose, 'back')).toMatch(/back view.*over her shoulder/i);
+      } else {
+        expect(poseViewAlt(pose, 'side')).not.toMatch(/front view|side view|rear view/i);
+        expect(poseViewAlt(pose, 'back')).not.toMatch(/front view|side view|rear view/i);
+      }
     }
     expect(files.size).toBe(POSES.length * POSE_VIEWS.length);
   });

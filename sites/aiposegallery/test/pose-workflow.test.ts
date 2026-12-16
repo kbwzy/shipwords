@@ -11,7 +11,7 @@ import { advancePoseWorkflow, attachVerifiedPoseJob, createPoseWorkflowDependenc
 const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='), c => c.charCodeAt(0));
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
 
-async function fixture(options: { submitLost?: boolean; resultFails?: boolean; status?: string; amount?: string; withPhoto?: boolean; resultHost?: string; uploadHost?: string; promptAction?: 'allow' | 'block' | 'review'; prompt?: string } = {}) {
+async function fixture(options: { submitLost?: boolean; resultFails?: boolean; status?: string; errorCode?: string; amount?: string; withPhoto?: boolean; resultHost?: string; uploadHost?: string; promptAction?: 'allow' | 'block' | 'review'; prompt?: string } = {}) {
   const owner = `guest_${crypto.randomUUID().replaceAll('-', '').padEnd(64, '0')}`;
   const input = { prompt: options.prompt ?? 'sit', pose: { bytes: png, mediaType: 'image/png' }, ...(options.withPhoto ? { photo: { bytes: png, mediaType: 'image/png' } } : {}) };
   const digest = await poseInputDigest(input);
@@ -59,7 +59,7 @@ async function fixture(options: { submitLost?: boolean; resultFails?: boolean; s
     }
     if (url.pathname === '/v1/jobs/job_123') {
       if (providerUnavailable) throw new Error('provider offline');
-      return json({ id:'job_123', object:'job', status, model:'model', error:null, created_at:1, ...(status === 'succeeded' ? { result:resultExpired ? {availability:'expired'} : {availability:'available',files:[{url:`https://${options.resultHost ?? 'cdn.example.test'}/image`,media_type:'image/png',expires_at:9999999999}]} } : {}) });
+      return json({ id:'job_123', object:'job', status, model:'model', error:options.errorCode ? {code:options.errorCode,message:'Private upstream detail',retryable:false} : null, created_at:1, ...(status === 'succeeded' ? { result:resultExpired ? {availability:'expired'} : {availability:'available',files:[{url:`https://${options.resultHost ?? 'cdn.example.test'}/image`,media_type:'image/png',expires_at:9999999999}]} } : {}) });
     }
     throw new Error(`Unexpected path: ${url.pathname}`);
   };
@@ -95,8 +95,14 @@ describe('private pose workflow', () => {
     expect((await env.DB.prepare("SELECT count(*) AS n FROM credit_ledger WHERE idem_key = ? AND kind = 'refund'").bind(`refund:pose:task:${f.id}`).first<{n:number}>())?.n).toBe(1);
     expect(f.counts.submit).toBe(0);
   });
-  it.each(['failed', 'lost'] as const)('does not refund a paid task after submission when the outcome is %s', async (outcome) => {
-    const f = await fixture(outcome === 'lost' ? { submitLost: true } : { status: 'failed' });
+  it.each([
+    ['failed', undefined, 'upstream_failed'],
+    ['failed', 'YIR_EXECUTION_FAILED', 'upstream_failed'],
+    ['failed', 'YIR_CONTENT_REJECTED', 'upstream_content_rejected'],
+    ['cancelled', 'YIR_CONTENT_REJECTED', 'upstream_cancelled'],
+    ['lost', undefined, 'submit_outcome_unknown'],
+  ] as const)('records provider outcome %s/%s as %s without a paid retry or refund', async (outcome, errorCode, storedCode) => {
+    const f = await fixture(outcome === 'lost' ? { submitLost: true } : { status: outcome, errorCode });
     const userId = `user_${crypto.randomUUID()}`;
     const db = createDb(env.DB);
     const ledger = poseLedger(env.DB);
@@ -104,6 +110,7 @@ describe('private pose workflow', () => {
     expect(await ledger.spend(userId, 'request_test', f.id)).toBe('ok');
     const deps = { ...f.deps, refund: ledger.refund };
     expect(await advancePoseWorkflow(deps, f.id)).toBe(outcome === 'lost' ? 'unknown' : 'failed');
+    expect((await f.row())?.error_code).toBe(storedCode);
     await recoverPoseWorkflow(deps, f.id);
     expect(f.counts.submit).toBe(1);
     expect((await getBalance(db, userId)).available).toBe(0);

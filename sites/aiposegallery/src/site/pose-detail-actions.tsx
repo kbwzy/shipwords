@@ -1,7 +1,11 @@
-import { poseViewFile, poseViewImage, type PoseView } from './pose-library';
+import { poseViewFile, poseViewImage, type PoseView } from './pose-image-paths';
 
-export function selectedLibraryPose<T extends { id: string }>(library: readonly T[], id: string | undefined): T | null {
-  return library.find((pose) => pose.id === id) ?? null;
+export function selectedLibraryPose<T extends { id: string; name: string; source: string; alternateViews?: boolean }>(library: readonly T[], id: string | undefined, view?: string): T | null {
+  const pose = library.find((entry) => entry.id === id);
+  if (!pose) return null;
+  if (pose.alternateViews === false || (view !== 'side' && view !== 'back')) return pose;
+  const label = view === 'side' ? 'alternate study 1' : 'alternate study 2';
+  return { ...pose, source: poseViewImage(pose.id, view), name: `${pose.name} · ${label}` };
 }
 
 export function PoseDownload({ poseId, view }: { poseId: string; view: PoseView }) {

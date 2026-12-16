@@ -5,6 +5,7 @@ import { poseLedger } from './site/pose-billing.server';
 import { handlePoseHttp, type PoseHttpEnv } from './site/pose-http.server';
 import { createPoseWorkflowDependencies } from './site/pose-workflow.server';
 import { schedulePoseRecoveries, schedulePoseRefunds } from './site/pose-recovery-scheduler.server';
+import { posePathRedirect } from './site/pose-library';
 export { PoseWorkflow } from './site/pose-workflow.cloudflare';
 
 // The template's generic jobs/upload API stays closed; pose generation, billing
@@ -20,10 +21,10 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.hostname === 'www.aiposegallery.com') {
-      url.hostname = 'aiposegallery.com';
-      return Response.redirect(url, 308);
-    }
+    if (url.hostname === 'www.aiposegallery.com') url.hostname = 'aiposegallery.com';
+    const retiredPose = posePathRedirect(url.pathname);
+    if (retiredPose) url.pathname = retiredPose;
+    if (url.href !== request.url) return Response.redirect(url, 308);
     const pathname = url.pathname;
     // Fail closed unless all bindings and a single explicit HTTPS origin are configured.
     // Activation is separate from deployment and requires the full workflow and data lifecycle.

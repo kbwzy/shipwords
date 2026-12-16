@@ -1,0 +1,63 @@
+/** Independent AI-generated upper-body images, not crops or views of the same person. */
+export const UPPER_BODY_ORIGINALS = [
+  {
+    id: 'upper-study-chin-on-fist',
+    name: 'Chin resting on a fist',
+    alt: 'AI-generated upper-body reference of a clothed man resting his chin on a fist, with his other forearm on a table.',
+    source: '/upper-body-studies/chin-on-fist.webp',
+    thumbnailSource: '/upper-body-studies/thumb/chin-on-fist.webp',
+    width: 1199,
+    height: 1312,
+    male: true,
+  },
+  {
+    id: 'upper-study-folded-arms',
+    name: 'Folded arms, three-quarter view',
+    alt: 'AI-generated upper-body reference of a clothed woman with folded arms and hands resting on her upper arms.',
+    source: '/upper-body-studies/folded-arms.webp',
+    thumbnailSource: '/upper-body-studies/thumb/folded-arms.webp',
+    width: 1145,
+    height: 1374,
+    male: false,
+  },
+  {
+    id: 'upper-study-hand-on-shoulder',
+    name: 'Hand resting on opposite shoulder',
+    alt: 'AI-generated upper-body illustration of a clothed man with one hand resting on the opposite shoulder and the other arm lowered.',
+    source: '/upper-body-studies/hand-on-shoulder.webp',
+    thumbnailSource: '/upper-body-studies/thumb/hand-on-shoulder.webp',
+    width: 1199,
+    height: 1312,
+    male: true,
+  },
+  {
+    id: 'upper-study-forearms-on-table',
+    name: 'Forearms resting on a table',
+    alt: 'AI-generated upper-body reference of a clothed seated woman with both forearms and hands resting on a table.',
+    source: '/upper-body-studies/forearms-on-table.webp',
+    thumbnailSource: '/upper-body-studies/thumb/forearms-on-table.webp',
+    width: 1312,
+    height: 1199,
+    male: false,
+  },
+] as const;
+
+/** Full source rectangles for the generator; these studies have no alternate views. */
+export const upperBodyLibraryPoses = UPPER_BODY_ORIGINALS.map((pose) => ({
+  id: pose.id,
+  name: pose.name,
+  prompt: pose.alt,
+  source: pose.source,
+  thumbnailSource: pose.thumbnailSource,
+  sourceWidth: pose.width,
+  sourceHeight: pose.height,
+  x: 0,
+  y: 0,
+  width: pose.width,
+  height: pose.height,
+  category: 'Upper body',
+  series: 'Upper body · Solo',
+  searchTerms: [pose.alt, 'art', 'figure', 'drawing', pose.male ? 'male man men' : 'female woman women'],
+  alternateViews: false,
+  framing: 'upper-body' as const,
+}));

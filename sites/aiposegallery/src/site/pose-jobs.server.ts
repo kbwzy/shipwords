@@ -41,7 +41,9 @@ export async function createPoseJob(request:Request,deps:Dependencies):Promise<R
     const admitted=paid
       ? await admitPaidPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash,userId:payer!.id})
       : await admitTrialPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash});
-    if(admitted.kind==='limit')return json({error:paid?'Daily generation limit reached. Please try again tomorrow.':'The daily trial limit has been reached.'},429);
+    if(admitted.kind==='limit')return json(paid
+      ? {error:'Daily generation limit reached. Please try again tomorrow.',status:'daily_limit_reached'}
+      : {error:'The daily trial limit has been reached.',status:'trial_limit_reached'},429);
     if(admitted.kind==='conflict')return json({error:'This request key was already used for different input or identity.'},409);
     if(admitted.status!=='accepted')return json({id:admitted.id,status:admitted.status},202);
     await storePoseTaskInput(deps.bucket,admitted.id,guestOwnerId,input);
@@ -60,7 +62,7 @@ export async function createPoseJob(request:Request,deps:Dependencies):Promise<R
       try {const instance=await deps.workflow.get(admitted.id);const state=await instance.status();if(!['queued','running','paused','waiting','waitingForPause','complete'].includes(state.status))throw new Error('workflow unavailable');}
       catch {return json({error:'Could not confirm task dispatch. Check the same request before trying again.',id:admitted.id},503);}
     }
-    return json({id:admitted.id,status:'accepted'},202);
+    return json({id:admitted.id,status:'accepted',billing:paid?'credits':'trial'},202);
   } catch(error) {
     if(error instanceof PoseRequestError)return json({error:error.message},error.status);
     return json({error:'Could not prepare the task. Check the previous request before retrying.'},503);

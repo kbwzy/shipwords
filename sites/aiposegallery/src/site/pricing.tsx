@@ -1,23 +1,26 @@
-import { useCheckout } from '@shipwords/core/react/account';
+import { postJson, useCheckout } from '@shipwords/core/react/account';
 import type { Product } from '@shipwords/core/site';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { authClient } from '~/lib/auth';
+import { type CheckoutSource, trackCheckoutStart, trackPoseStarterCheckout } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
 import site from '../../site.config';
 
-// No separate pricing page: buy from the home #pricing section; other entry points (nav, low credits, account) open a dialog in place.
-// Change prices in site.config.ts only.
-
 const OPEN_EVENT = 'site:pricing';
-/** Checkout success and cancel both return here; on resume the home page restores the generator from sessionStorage and shows a notice. */
+/** Default checkout destination for the site's existing buy buttons. */
 export const RESUME_PATH = '/?resume=1#tool';
 
-export function openPricing(source: string) {
+type PricingOptions = { poseId?: string };
+
+export function openPricing(source: string, options?: PricingOptions) {
   track('pricing_open', { source });
-  window.dispatchEvent(new Event(OPEN_EVENT));
+  const pose = options?.poseId;
+  const search = pose && /^[a-z0-9-]+$/.test(pose) ? `?${new URLSearchParams({ pose })}` : '';
+  const returnPath = source === 'pose_continuation' ? `/pose-generator${search}#create` : undefined;
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: returnPath }));
 }
 
 export function formatPrice(product: Product) {
@@ -26,6 +29,15 @@ export function formatPrice(product: Product) {
     currency: product.price.currency,
   }).format(product.price.amount / 100);
   return product.kind === 'subscription' ? `${amount}/${product.interval}` : amount;
+}
+
+export function formatUnitPrice(product: Product) {
+  const credits = product.kind === 'credits' ? product.credits : product.creditsPerPeriod;
+  const perCredit = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: product.price.currency,
+  }).format(product.price.amount / 100 / credits);
+  return `${perCredit} / credit`;
 }
 
 function describe(product: Product) {
@@ -71,53 +83,101 @@ const root = getRouteApi('__root__');
 export function Plans({
   heading: Heading = 'h3',
   source = 'section',
+  poseReturnPath,
 }: {
   heading?: 'h2' | 'h3';
-  /** Goes into the checkout_start event: section for the home pricing block, dialog for the dialog. */
-  source?: string;
+  source?: CheckoutSource;
+  poseReturnPath?: string;
 }) {
   const config = root.useLoaderData() as unknown as { googleClientId?: string | null } | undefined;
   const session = authClient(config?.googleClientId ?? null).useSession();
   const { checkout, pending, error } = useCheckout();
+  const [posePending, setPosePending] = useState<string | null>(null);
+  const [poseError, setPoseError] = useState<string | null>(null);
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const poseCheckoutInFlight = useRef(false);
+  const pendingProduct = pending ?? posePending;
+  const checkoutError = error ?? poseError;
+
+  async function checkoutForPose(productId: string, returnPath: string) {
+    poseCheckoutInFlight.current = true;
+    setPosePending(productId);
+    setPoseError(null);
+    setCheckoutLink(null);
+    // Open during the buy gesture when possible. The original tab keeps the pose and inputs.
+    const popup = window.open('', '_blank');
+    if (popup) popup.opener = null;
+    let created = false;
+    try {
+      const { url } = await postJson<{ url: string }>('/api/billing/checkout', { productId, returnPath });
+      if (typeof url !== 'string' || !url.trim()) throw new Error('Checkout did not return a payment link.');
+      created = true;
+      if (productId === 'pack_5') trackPoseStarterCheckout('checkout_created');
+      if (popup && !popup.closed) popup.location.replace(url);
+      else setCheckoutLink(url);
+    } catch (cause) {
+      if (!created && productId === 'pack_5') trackPoseStarterCheckout('checkout_create_failed');
+      popup?.close();
+      setPoseError(cause instanceof Error ? cause.message : 'Checkout failed');
+    } finally {
+      poseCheckoutInFlight.current = false;
+      setPosePending(null);
+    }
+  }
 
   function buy(productId: string) {
-    // After paying, return to the generator; its input is restored from sessionStorage (routes/index.tsx).
     const start = () => {
+      if (poseCheckoutInFlight.current || pending !== null) return;
+      trackCheckoutStart(source);
       track('checkout_start', { product: productId, source });
-      void checkout(productId, RESUME_PATH);
+      if (poseReturnPath) void checkoutForPose(productId, poseReturnPath);
+      else void checkout(productId, RESUME_PATH);
     };
     if (session.data) start();
-    else openSignIn(start, 'checkout');
+    else if (poseReturnPath && productId === 'pack_5') {
+      trackPoseStarterCheckout('checkout_login_prompted');
+      openSignIn(() => {
+        trackPoseStarterCheckout('checkout_login_completed');
+        start();
+      }, 'checkout');
+    } else openSignIn(start, 'checkout');
   }
 
   useEffect(() => {
-    if (error) track('checkout_failed', { error: error.slice(0, 100) });
-  }, [error]);
+    if (checkoutError) track('checkout_failed');
+  }, [checkoutError]);
 
   return (
     <>
+      {poseReturnPath && <p>Start with 5 image generations in the Starter pack. Checkout opens in a separate tab so you can keep working here.</p>}
       <div className="plans">
-        {site.products.map((product) => (
-          <article key={product.id} className="plan">
-            <Heading>{product.name}</Heading>
-            <p className="price">{formatPrice(product)}</p>
-            <p>{describe(product)}</p>
-            <button
-              type="button"
-              className="primary"
-              disabled={pending !== null}
-              onClick={() => buy(product.id)}
-            >
-              {pending === product.id
-                ? m.common_plan_redirecting()
-                : product.kind === 'subscription'
-                  ? m.common_plan_subscribe()
-                  : m.common_plan_buy()}
-            </button>
-          </article>
-        ))}
+        {site.products.map((product) => {
+          const featured = product.id === 'pack_15';
+          return (
+            <article key={product.id} className={`plan${featured ? ' plan--featured' : ''}`}>
+              {featured && <span className="plan-badge">MOST POPULAR</span>}
+              <Heading>{product.name}</Heading>
+              <p className="price">{formatPrice(product)}</p>
+              <p className="plan-unit">{formatUnitPrice(product)}</p>
+              <p>{describe(product)}</p>
+              <button
+                type="button"
+                className="primary"
+                disabled={pendingProduct !== null}
+                onClick={() => buy(product.id)}
+              >
+                {pendingProduct === product.id
+                  ? m.common_plan_redirecting()
+                  : product.kind === 'subscription'
+                    ? m.common_plan_subscribe()
+                    : m.common_plan_buy()}
+              </button>
+            </article>
+          );
+        })}
       </div>
-      {error && <p className="error">{error}</p>}
+      {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+      {checkoutLink && <p><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open secure checkout</a></p>}
       <p className="muted">
         {m.common_pay_fine()} {/* Opens in a new tab so the dialog and generator input are kept. */}
         <Link to="/refunds" target="_blank" rel="noopener">
@@ -130,9 +190,13 @@ export function Plans({
 
 export function PricingDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [poseReturnPath, setPoseReturnPath] = useState<string>();
 
   useEffect(() => {
-    const onOpen = () => dialog.current?.showModal();
+    const onOpen = (event: Event) => {
+      setPoseReturnPath((event as CustomEvent<string | undefined>).detail);
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
@@ -155,7 +219,7 @@ export function PricingDialog() {
         ×
       </button>
       <h2 id="pricing-title">{m.common_pricing_dialog_title()}</h2>
-      <Plans source="dialog" />
+      <Plans key={poseReturnPath ?? 'dialog'} source={poseReturnPath ? 'pose_continuation' : 'dialog'} poseReturnPath={poseReturnPath} />
     </dialog>
   );
 }

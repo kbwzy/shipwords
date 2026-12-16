@@ -1,17 +1,55 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createPoseApi, isPoseJobPending, poseResultUrl, PoseGeneratorPreview, parseSavedPoseTask, shouldPollPoseJob, retryPoseInput } from '../src/site/pose-generator-preview';
+import { canSubmitPoseInput, createPoseApi, createPoseForm, isPoseJobPending, poseResultUrl, PoseGeneratorPreview, parseSavedPoseTask, shouldPollPoseJob, retryPoseInput } from '../src/site/pose-generator-preview';
 
 describe('pose workspace API', () => {
+  it('marks the entire workspace as masked for session replay before user images render', () => {
+    const html = renderToStaticMarkup(createElement(PoseGeneratorPreview, { choice: null, library: [], onChoose: () => {}, apiMode: 'remote' }));
+    expect(html).toMatch(/<section[^>]*class="pg-preview"[^>]*data-clarity-mask="True"/);
+  });
+  it('keeps the workspace controls unavailable until browser initialization', () => {
+    const html = renderToStaticMarkup(createElement(PoseGeneratorPreview, { choice: null, library: [], onChoose: () => {}, apiMode: 'remote' }));
+    expect(html).toMatch(/<fieldset class="pg-preview__form" disabled=""/);
+    expect(html).toContain('Preparing the workspace');
+  });
+  it('explains that a selected upper-body image does not specify the full pose', () => {
+    const choice = { id: 'upper-study-chin-on-fist', name: 'Chin resting on a fist', prompt: 'Upper body', category: 'Upper body', series: 'Upper body · Solo', source: '/upper-body-studies/chin-on-fist.webp', sourceWidth: 1199, sourceHeight: 1312, x: 0, y: 0, width: 1199, height: 1312, framing: 'upper-body' };
+    const html = renderToStaticMarkup(createElement(PoseGeneratorPreview, { choice, library: [choice], onChoose: () => {}, apiMode: 'remote' }));
+    expect(html).toContain('This reference shows only the upper body');
+  });
+  it('blocks new submissions while an image is being checked or its selection failed', () => {
+    const valid = { consent: true, hasPose: true, hasText: false, photoPending: false, posePending: false, photoError: false, poseError: false };
+    expect(canSubmitPoseInput(valid)).toBe(true);
+    expect(canSubmitPoseInput({ ...valid, photoPending: true })).toBe(false);
+    expect(canSubmitPoseInput({ ...valid, photoError: true })).toBe(false);
+    expect(canSubmitPoseInput({ ...valid, posePending: true })).toBe(false);
+    expect(canSubmitPoseInput({ ...valid, hasPose: false, hasText: true, poseError: true })).toBe(false);
+    expect(canSubmitPoseInput({ ...valid, hasPose: false, hasText: false })).toBe(false);
+    expect(canSubmitPoseInput({ ...valid, consent: false })).toBe(false);
+  });
+  it('keeps the person photo and custom pose reference as separate upload roles', async () => {
+    const person = new File(['person bytes'], 'private-person.jpg', { type: 'image/jpeg' });
+    const pose = new File(['pose bytes'], 'private-pose.webp', { type: 'image/webp' });
+    const form = createPoseForm('  turn left  ', person, pose);
+    expect(form.get('consent')).toBe('yes');
+    expect(form.get('prompt')).toBe('turn left');
+    expect(await (form.get('photo') as File).text()).toBe('person bytes');
+    expect(await (form.get('pose') as File).text()).toBe('pose bytes');
+    expect((form.get('pose') as File).type).toBe('image/webp');
+    expect((form.get('pose') as File).name).not.toBe('private-pose.webp');
+  });
   it('defaults to the unavailable local preview; the remote test integration requires explicit opt-in', () => {
     const props = { choice: null, library: [], onChoose: () => {} };
     const defaultHtml = renderToStaticMarkup(createElement(PoseGeneratorPreview, props));
     const remoteHtml = renderToStaticMarkup(createElement(PoseGeneratorPreview, { ...props, apiMode: 'remote' }));
     expect(defaultHtml).toContain('Generation is not available here');
     expect(defaultHtml).not.toContain('Test integration');
-    expect(remoteHtml).toContain('A limited guest trial may be available. Signed-in requests use one credit from a one-time pack.');
-    expect(remoteHtml).not.toContain('Free tier: up to 3 requests per visitor each UTC day');
+    expect(remoteHtml).toContain('Guests can request up to 3 free images per session each UTC day, subject to shared daily limits.');
+    expect(remoteHtml).toContain('Failed requests may count. Signed-in requests use one credit from a one-time pack.');
+    expect(remoteHtml).toContain('/pose-edit-before.webp');
+    expect(remoteHtml).toContain('/pose-edit-after.webp');
+    expect(remoteHtml).toContain('A seated AI-generated figure changed to a standing pose with this tool.');
   });
   it('retains both task id and key across refresh, including older saved records', () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';

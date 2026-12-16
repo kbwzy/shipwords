@@ -1,0 +1,169 @@
+.female-reference {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 32px clamp(20px, 5vw, 76px) 80px;
+  color: var(--cream);
+}
+.female-reference .lib-breadcrumb {
+  padding: 0;
+}
+.female-reference__intro {
+  padding: 35px 0;
+}
+/* Text stays in a readable column; the preview strip spans the content width. */
+.female-reference__intro h1,
+.female-reference__intro p {
+  max-width: 850px;
+}
+.female-reference__eyebrow,
+.female-reference__categories-label {
+  font:
+    700 11px ui-monospace,
+    monospace;
+  letter-spacing: 0.2em;
+  color: #d49b5b;
+}
+.female-reference__intro h1 {
+  font:
+    400 clamp(36px, 6vw, 68px) / 1.05 Georgia,
+    serif;
+  margin: 14px 0 22px;
+}
+.female-reference__disclosure {
+  margin: 0 0 14px;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: var(--muted-cream);
+}
+.female-reference__intro p:not(.female-reference__eyebrow),
+.female-reference__guide {
+  color: var(--muted-cream);
+  line-height: 1.7;
+}
+.female-reference__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 26px;
+}
+.female-reference__categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0;
+  border-top: 1px solid rgba(242, 234, 217, 0.12);
+}
+.female-reference__categories-label {
+  margin-right: 4px;
+  color: var(--muted-cream);
+  text-transform: uppercase;
+}
+.female-reference__category-link {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border: 1px solid rgba(242, 234, 217, 0.18);
+  border-radius: 999px;
+  color: var(--cream);
+  text-decoration: none;
+}
+.female-reference__category-link span,
+.female-reference__category-heading > span {
+  color: var(--muted-cream);
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.female-reference__category-link:hover,
+.female-reference__category-link:focus-visible {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.female-reference__category-link:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+.female-reference__category {
+  margin-top: 30px;
+  scroll-margin-top: 20px;
+}
+.female-reference__category-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.female-reference__category-heading h2 {
+  margin: 0;
+  color: var(--cream);
+  font:
+    400 clamp(21px, 3vw, 30px) / 1.2 Georgia,
+    serif;
+}
+.female-reference__category-note {
+  max-width: 75ch;
+  color: var(--muted-cream);
+  line-height: 1.6;
+}
+.female-reference__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 24px 18px;
+  padding-top: 12px;
+}
+.female-reference .lib-tile-image {
+  aspect-ratio: 3 / 4;
+}
+/* Above-the-fold preview strip: the search results for this query are image galleries,
+   so the collection has to be visible before the long intro copy. */
+.female-reference__preview {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.female-reference__preview .lib-tile {
+  gap: 6px;
+}
+.female-reference__preview .lib-tile-caption strong {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted-cream);
+}
+.female-reference__guide {
+  max-width: 800px;
+  padding-top: 45px;
+}
+.female-reference__guide h2 {
+  color: var(--cream);
+}
+.female-reference__guide a {
+  color: var(--amber);
+}
+@media (max-width: 600px) {
+  .female-reference__preview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .female-reference__categories-label {
+    flex-basis: 100%;
+  }
+  .female-reference__category-link {
+    min-height: 44px;
+  }
+  .female-reference__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .female-reference__category-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

@@ -16,7 +16,9 @@ it('does not charge or dispatch when input storage fails, and retries the same k
   expect((await createPoseJob(make(),deps)).status).toBe(503);
   expect(charges).toBe(0);
   expect(dispatches).toBe(0);
-  expect((await createPoseJob(make(),{...deps,bucket:env.TEST_MEDIA as R2Bucket})).status).toBe(202);
+  const accepted = await createPoseJob(make(),{...deps,bucket:env.TEST_MEDIA as R2Bucket});
+  expect(accepted.status).toBe(202);
+  expect(await accepted.json()).toMatchObject({status:'accepted',billing:'credits'});
   expect(charges).toBe(1);
   expect(dispatches).toBe(1);
 });

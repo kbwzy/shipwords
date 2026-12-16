@@ -26,7 +26,7 @@
   "home_job_generating": "生成中…",
   "home_job_email": "完成后会发邮件到 {email}，可以先关掉页面。",
   "home_job_download": "下载",
-  "home_job_failed": "生成失败，积分已退回账户。",
+  "home_job_failed": "生成失败。请在账户中查看积分余额。",
   "home_job_canceled": "已取消。",
   "home_job_cancel": "取消",
   "home_how_heading": "怎么用",

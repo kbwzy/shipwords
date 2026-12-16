@@ -26,7 +26,7 @@
   "home_job_generating": "Generating…",
   "home_job_email": "We'll email {email} when it's done, so feel free to close this tab.",
   "home_job_download": "Download",
-  "home_job_failed": "This one failed. Your credits went back to your account.",
+  "home_job_failed": "This generation failed. Check your account for your credit balance.",
   "home_job_canceled": "Canceled.",
   "home_job_cancel": "Cancel",
   "home_how_heading": "How it works",

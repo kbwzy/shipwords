@@ -5,16 +5,16 @@
   "devPort": 5040,
   "scripts": {
     "dev": "node ../../tools/dev-port.mjs vite dev",
-    "build": "vite build",
-    "preview": "vite build --outDir .preview && node ../../tools/dev-port.mjs vite preview --outDir .preview",
+    "build": "node scripts/build-generator-catalog.mjs --check && python3 scripts/build-male-pose-pack.py --check && python3 scripts/build_female_pose_pack.py --check && python3 scripts/build-library-thumbnails.py --check && vite build",
+    "preview": "node scripts/build-generator-catalog.mjs --check && vite build --outDir .preview && node ../../tools/dev-port.mjs vite preview --outDir .preview",
     "typecheck": "node ./scripts/compile-paraglide.mjs && tsr generate && wrangler types && tsc --noEmit",
-    "test:pose": "vitest run && node --test scripts/local-pose-api.test.mjs scripts/private-media.test.mjs scripts/pose-request.test.mjs scripts/pose-prompt.test.mjs scripts/pose-admission.test.mjs scripts/pose-result.test.mjs scripts/pose-provider.test.mjs scripts/pose-yir.test.mjs",
+    "test:pose": "vitest run && python3 scripts/test_female_pose_pack.py && node --test scripts/local-pose-api.test.mjs scripts/private-media.test.mjs scripts/pose-request.test.mjs scripts/pose-prompt.test.mjs scripts/pose-admission.test.mjs scripts/pose-result.test.mjs scripts/pose-provider.test.mjs scripts/pose-yir.test.mjs",
     "check": "pnpm typecheck && pnpm build && node ../../tools/check-site.mjs . && pnpm test:pose",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "deploy": "VITE_POSE_TRIAL_ENABLED=true vite build && rm -f dist/server/.dev.vars && wrangler deploy --config dist/server/wrangler.json",
-    "deploy:preview": "VITE_POSE_TRIAL_ENABLED=true vite build && rm -f dist/server/.dev.vars && wrangler versions upload --config dist/server/wrangler.json"
+    "deploy": "node scripts/build-generator-catalog.mjs --check && python3 scripts/build-male-pose-pack.py --check && python3 scripts/build_female_pose_pack.py --check && python3 scripts/build-library-thumbnails.py --check && VITE_POSE_TRIAL_ENABLED=true vite build && rm -f dist/server/.dev.vars && wrangler deploy --config dist/server/wrangler.json",
+    "deploy:preview": "node scripts/build-generator-catalog.mjs --check && python3 scripts/build-male-pose-pack.py --check && python3 scripts/build_female_pose_pack.py --check && python3 scripts/build-library-thumbnails.py --check && VITE_POSE_TRIAL_ENABLED=true vite build && rm -f dist/server/.dev.vars && wrangler versions upload --config dist/server/wrangler.json"
   },
   "dependencies": {
     "@shipwords/core": "workspace:*",
@@ -40,6 +40,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
     "drizzle-kit": "0.31.11",
+    "react-test-renderer": "19.3.1",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "vite": "8.3.5",
