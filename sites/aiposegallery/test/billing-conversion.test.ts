@@ -114,6 +114,39 @@ it.each([
   expect(gtag).toHaveBeenCalledExactlyOnceWith('event', 'checkout_start', { source });
 });
 
+it.each([
+  [PricingPage.options.component!, true],
+  [LandingPlans, false],
+] as const)('enforces 18+ confirmation with inline prompt before checkout (%s)', async (Component, isPricingPage) => {
+  await act(() => { app = create(createElement(Component)); });
+  const text = JSON.stringify(app!.toJSON());
+  expect(text).toContain('MOST POPULAR');
+  expect(text).toContain('$1.00 / credit');
+  expect(text).toContain('$0.80 / credit');
+  expect(text).toContain('$0.72 / credit');
+  if (isPricingPage) {
+    expect(text).not.toContain('Pick your');
+    expect(text).not.toContain('View pricing page');
+  } else {
+    expect(text).toContain('Pick your');
+    expect(text).toContain('View pricing page');
+  }
+
+  // Clicking Buy before confirming 18+ stays blocked and guides the user inline.
+  await act(() => app!.root.findAllByType('button')[1].props.onClick());
+  expect(billing.checkout).not.toHaveBeenCalled();
+  expect(billing.openSignIn).not.toHaveBeenCalled();
+  expect(gtag).not.toHaveBeenCalled();
+  expect(JSON.stringify(app!.toJSON())).toContain('Confirm you are 18 or older above to buy');
+
+  // Checking 18+ clears the warning and allows checkout on the next click.
+  const ageGate = app!.root.findByType('input');
+  await act(() => ageGate.props.onChange({ target: { checked: true } }));
+  expect(JSON.stringify(app!.toJSON())).toContain('18+ confirmed');
+  await act(() => app!.root.findAllByType('button')[1].props.onClick());
+  expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_15', '/?resume=1#tool');
+});
+
 it('measures checkout through the standard pricing dialog', async () => {
   await act(() => { app = create(createElement(Plans, { source: 'dialog' })); });
   await act(() => app!.root.findAllByType('button')[0].props.onClick());

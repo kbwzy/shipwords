@@ -2,6 +2,7 @@
 
 /* AI Pose Gallery — a dark photographic studio stage with cream paper panels (DESIGN.md). */
 :root {
+  color-scheme: dark;
   --stage: #14100d;
   --stage-panel: #1c1613;
   --stage-raised: #241c17;
@@ -205,20 +206,26 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
 .sheet .muted { color: var(--muted-cream); }
 
 /* Shared dialogs (sign-in, pricing, account): dark stage chrome. */
-.dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 2rem; overflow: auto; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--stage-panel); color: var(--cream); box-shadow: var(--shadow-stage); }
+.dialog { position: fixed; inset: 0; margin: auto; width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 2rem; overflow: auto; color-scheme: dark; scrollbar-color: rgba(242, 234, 217, 0.28) transparent; scrollbar-width: thin; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--stage-panel); color: var(--cream); box-shadow: var(--shadow-stage); }
 .dialog::backdrop { background: rgba(8, 6, 4, 0.78); backdrop-filter: blur(6px); }
-.dialog h2 { margin: 0 0 6px; color: var(--cream); font-size: clamp(26px, 4vw, 34px); }
+.dialog h2 { margin: 0 2.75rem 8px 0; color: var(--cream); font-size: clamp(26px, 4vw, 34px); }
+.dialog > .muted:first-of-type { padding-right: 2.5rem; }
+.dialog .dialog-close { position: absolute; top: 1rem; right: 1rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted-cream); font-size: 26px; line-height: 1; cursor: pointer; transition: color .2s ease, background .2s ease; }
+.dialog .dialog-close:hover { color: var(--amber); background: rgba(242, 234, 217, 0.08); }
 .dialog-close { padding: 0; border: 0; background: transparent; color: var(--muted-cream); font-size: 26px; line-height: 1; cursor: pointer; }
 .dialog-close:hover { color: var(--amber); }
 .pricing-dialog { width: min(52rem, calc(100vw - 2rem)); }
 .account-dialog { width: min(38rem, calc(100vw - 2rem)); }
-.sign-in-dialog .dialog-close { margin-left: auto; }
-.plans { display: grid; gap: 12px; margin: 1.2rem 0; }
-.plan { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; background: var(--paper); color: var(--ink); border-radius: 3px; box-shadow: var(--shadow-card); }
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 1.2rem 0; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 18px; background: var(--paper); color: var(--ink); border: 1px solid transparent; border-radius: 3px; box-shadow: var(--shadow-card); }
+.plan--featured { border-color: var(--amber-deep); box-shadow: 0 0 0 1px var(--amber-deep), var(--shadow-card); }
+.plan-badge { position: absolute; top: -10px; right: 14px; padding: 4px 8px; border-radius: 2px; background: var(--amber); color: #1a120a; font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: .1em; }
 .plan h3 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 400; color: var(--ink); }
 .plan .price { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.plan .plan-unit { margin: 0; color: var(--muted-paper); font-family: var(--mono); font-size: 11px; }
 .plan p { margin: 0; color: var(--muted-paper); font-size: 12px; line-height: 1.5; }
-.plan .primary { margin-top: 6px; }
+.plan .primary { margin-top: auto; width: 100%; }
+@media (max-width: 640px) { .plans { grid-template-columns: 1fr; gap: 20px; } }
 
 /* Sign-in page and panel. */
 .login { max-width: 440px; margin: 0 auto; padding: 64px 24px 90px; }
@@ -239,6 +246,10 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
 .orders { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.6; color: var(--muted-cream); }
 .orders a { color: var(--amber); }
 .account-card .primary, .account-card .link-button { margin-top: 6px; }
+.account-dialog .account-card { margin: 0.9rem 0; padding: 1.1rem 1.25rem; }
+.account-dialog .balance { margin: 0 0 10px; font-size: 38px; }
+.account-dialog .orders { max-height: 9.5rem; overflow-y: auto; padding-right: 4px; }
+.account-signout { display: inline-flex; align-items: center; min-height: 36px; margin-top: 4px; color: var(--amber); font-size: 13px; }
 
 /* Checkout return: full-screen dark overlay. */
 .pay-return { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; background: rgba(8, 6, 4, 0.85); backdrop-filter: blur(6px); }
@@ -251,7 +262,7 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
 
 /* Pose detail dialog: cream paper, full-bleed reference. */
 .dialog-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 6, 4, 0.78); overflow: auto; overscroll-behavior: contain; backdrop-filter: blur(6px); }
-.pose-dialog { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: min(920px, 100%); max-height: calc(100dvh - 40px); overflow: auto; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-stage); border-radius: 4px; }
+.pose-dialog { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: min(920px, 100%); max-height: calc(100dvh - 40px); overflow: auto; color-scheme: light; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-stage); border-radius: 4px; }
 .pose-dialog .dialog-close { position: absolute; z-index: 2; top: 12px; right: 12px; width: 42px; height: 42px; padding: 0; color: var(--ink); font-size: 28px; background: transparent; border: 0; border-radius: 50%; }
 .pose-dialog .dialog-close:hover { color: var(--amber-deep); }
 .dialog-image { position: relative; min-width: 0; aspect-ratio: 3 / 4; background: var(--paper-deep); }
@@ -274,13 +285,17 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
 .dialog-content .button.button-dark { border-color: var(--amber); background: var(--amber); color: #1a120a; box-shadow: none; }
 .dialog-content .button.button-dark:hover { background: #f0ad5e; }
 
-/* Pricing page: paper packs on the stage. */
-.pricing-page { max-width: 1440px; margin: 0 auto; padding: 75px clamp(24px, 5vw, 76px) 100px; }
-.pricing-page > .landing-plans + p { margin-top: 30px; }
-.pricing-intro { max-width: 670px; }
-.pricing-intro h1 { margin: 18px 0; font-family: var(--serif); font-size: clamp(48px, 5.5vw, 76px); font-weight: 400; letter-spacing: -.045em; line-height: 1; color: var(--cream); }
+/* Pricing page: centered studio showcase with paper packs. */
+.pricing-page { max-width: 1120px; width: 100%; margin: 0 auto; padding: clamp(48px, 6vw, 76px) clamp(20px, 4vw, 48px) 96px; }
+.pricing-intro { max-width: 680px; margin: 0 auto 36px; text-align: center; }
+.pricing-intro .landing-plans__eyebrow { justify-content: center; }
+.pricing-intro h1 { margin: 14px 0 16px; font-family: var(--serif); font-size: clamp(38px, 5vw, 64px); font-weight: 400; letter-spacing: -.045em; line-height: 1.04; color: var(--cream); }
 .pricing-intro h1 em { color: var(--amber); font-style: italic; }
-.pricing-intro p { color: var(--muted-cream); font-size: 15px; line-height: 1.7; }
+.pricing-intro p { margin: 0 auto; max-width: 560px; color: var(--muted-cream); font-size: 15px; line-height: 1.7; }
+.pricing-page__actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 24px; margin-top: 24px; }
+.pricing-page__actions .button { min-height: 44px; padding: 10px 18px; }
+.pricing-page__secondary-link { color: var(--amber); font-size: 12px; font-weight: 700; text-decoration: none; border-bottom: 1px solid rgba(232, 160, 76, 0.35); padding-bottom: 2px; transition: color .2s ease, border-color .2s ease; }
+.pricing-page__secondary-link:hover { color: var(--cream); border-color: var(--amber); }
 .pricing-notice { display: flex; gap: 15px; align-items: baseline; margin: 35px 0 24px; padding: 16px 20px; background: var(--stage-panel); border: 1px solid var(--line); color: var(--muted-cream); font-size: 12px; line-height: 1.5; border-radius: 3px; }
 .pricing-notice strong { white-space: nowrap; color: var(--cream); }
 .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -340,11 +355,14 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
   .pose-dialog { grid-template-columns: 1fr; max-width: 480px; }
   .dialog-image { width: min(100%, 48dvh); justify-self: center; }
   .dialog-content { padding: 25px; }
-  .pricing-page { padding: 55px 24px 70px; }
+  .pricing-page { padding: 44px 20px 68px; }
+  .pricing-intro { margin-bottom: 28px; }
   .pricing-notice { flex-direction: column; gap: 5px; }
 }
 
 @media (max-width: 480px) {
+  .dialog { width: calc(100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 1.5rem 1.25rem; }
+  .dialog .dialog-close { top: 0.75rem; right: 0.75rem; }
   .site-header { padding: 14px 16px; gap: 8px; }
   .site-header .brand { gap: 6px; font-size: 18px; }
   .site-header .brand-mark { width: 24px; height: 24px; }

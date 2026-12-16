@@ -13,15 +13,24 @@ export const Route = createFileRoute('/pricing')({
   component: PricingPage,
 });
 
-/** The H1 names the keyword; LandingPlans keeps its own h2, so `page` is off and the H1 exists once. */
+/** Single centered pricing showcase with SEO H1, explicit 18+ confirmation, and balanced secondary actions. */
 function PricingPage() {
-  return <section className="pricing-page">
-    <div className="pricing-intro">
-      <p className="landing-plans__eyebrow">PRICING</p>
-      <h1>AI pose generator pricing: <em>one-time credit packs</em></h1>
-      <p>The free pose gallery stays open to everyone. Image generations are paid for with credit packs bought once, not a subscription.</p>
-    </div>
-    <LandingPlans source="pricing_page" />
-    <p><Link to="/poses" className="button button-dark">Explore the gallery <Icon name="arrow" className="icon" /></Link></p>
-  </section>;
+  return (
+    <section className="pricing-page" aria-labelledby="pricing-page-title">
+      <div className="pricing-intro">
+        <p className="landing-plans__eyebrow">PRICING</p>
+        <h1 id="pricing-page-title">AI pose generator pricing: <em>one-time credit packs</em></h1>
+        <p>The free pose gallery stays open to everyone. Image generations are paid for with credit packs bought once, not a subscription.</p>
+      </div>
+      <LandingPlans page showHeading={false} labelledBy="pricing-page-title" source="pricing_page" />
+      <div className="pricing-page__actions">
+        <Link to="/pose-generator" hash="create" className="pricing-page__secondary-link">
+          Try image generation first →
+        </Link>
+        <Link to="/poses" className="button button-outline">
+          Explore the gallery <Icon name="arrow" className="icon" />
+        </Link>
+      </div>
+    </section>
+  );
 }

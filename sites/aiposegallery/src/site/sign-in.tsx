@@ -88,7 +88,7 @@ export function SignInDialog() {
   useEffect(() => {
     const onOpen = () => {
       setOpen(true);
-      dialog.current?.showModal();
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
     };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
@@ -154,13 +154,14 @@ export function SignInPanel({ onDone }: { onDone: () => void }) {
       .then((gsi) => {
         if (cancelled) return;
         gsi.cancel();
+        const buttonWidth = Math.min(300, Math.max(220, container.clientWidth || 300));
         gsi.renderButton(container, {
           type: 'standard',
           theme: 'outline',
           size: 'large',
           text: 'continue_with',
           shape: 'pill',
-          width: 300,
+          width: buttonWidth,
           locale: 'en',
         });
       })

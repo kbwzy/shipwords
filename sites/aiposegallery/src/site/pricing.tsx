@@ -31,6 +31,15 @@ export function formatPrice(product: Product) {
   return product.kind === 'subscription' ? `${amount}/${product.interval}` : amount;
 }
 
+export function formatUnitPrice(product: Product) {
+  const credits = product.kind === 'credits' ? product.credits : product.creditsPerPeriod;
+  const perCredit = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: product.price.currency,
+  }).format(product.price.amount / 100 / credits);
+  return `${perCredit} / credit`;
+}
+
 function describe(product: Product) {
   if (product.kind === 'subscription') {
     return m.common_plan_subscription({
@@ -142,25 +151,30 @@ export function Plans({
     <>
       {poseReturnPath && <p>Start with 5 image generations in the Starter pack. Checkout opens in a separate tab so you can keep working here.</p>}
       <div className="plans">
-        {site.products.map((product) => (
-          <article key={product.id} className="plan">
-            <Heading>{product.name}</Heading>
-            <p className="price">{formatPrice(product)}</p>
-            <p>{describe(product)}</p>
-            <button
-              type="button"
-              className="primary"
-              disabled={pendingProduct !== null}
-              onClick={() => buy(product.id)}
-            >
-              {pendingProduct === product.id
-                ? m.common_plan_redirecting()
-                : product.kind === 'subscription'
-                  ? m.common_plan_subscribe()
-                  : m.common_plan_buy()}
-            </button>
-          </article>
-        ))}
+        {site.products.map((product) => {
+          const featured = product.id === 'pack_15';
+          return (
+            <article key={product.id} className={`plan${featured ? ' plan--featured' : ''}`}>
+              {featured && <span className="plan-badge">MOST POPULAR</span>}
+              <Heading>{product.name}</Heading>
+              <p className="price">{formatPrice(product)}</p>
+              <p className="plan-unit">{formatUnitPrice(product)}</p>
+              <p>{describe(product)}</p>
+              <button
+                type="button"
+                className="primary"
+                disabled={pendingProduct !== null}
+                onClick={() => buy(product.id)}
+              >
+                {pendingProduct === product.id
+                  ? m.common_plan_redirecting()
+                  : product.kind === 'subscription'
+                    ? m.common_plan_subscribe()
+                    : m.common_plan_buy()}
+              </button>
+            </article>
+          );
+        })}
       </div>
       {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
       {checkoutLink && <p><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open secure checkout</a></p>}
@@ -181,7 +195,7 @@ export function PricingDialog() {
   useEffect(() => {
     const onOpen = (event: Event) => {
       setPoseReturnPath((event as CustomEvent<string | undefined>).detail);
-      dialog.current?.showModal();
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
     };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);

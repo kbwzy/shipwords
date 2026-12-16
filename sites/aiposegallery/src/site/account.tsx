@@ -259,7 +259,7 @@ export function AccountPanel({
 
       <button
         type="button"
-        className="link-button"
+        className="link-button account-signout"
         onClick={() =>
           void authClient(googleClientId)
             .signOut()
@@ -280,7 +280,7 @@ export function AccountDialog() {
   useEffect(() => {
     const onOpen = () => {
       setOpen(true);
-      dialog.current?.showModal();
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
     };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
