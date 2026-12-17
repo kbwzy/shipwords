@@ -21,5 +21,7 @@ RECAPTCHA_SITE_KEY=
 RECAPTCHA_PROJECT_ID=
 RECAPTCHA_API_KEY=
 GUEST_COOKIE_SECRET=replace-with-32-random-bytes
+# Optional GA4 Measurement Protocol API secret for server-side purchase events.
+GA4_MP_API_SECRET=
 # Test flows for free: 1 = outputs are replaced with reference assets; fail = every segment fails (tests refunds). Only applies when APP_URL is local, or on a public demo whose payment keys are all test-mode.
 UPSTREAM_MOCK=1
