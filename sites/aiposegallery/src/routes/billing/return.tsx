@@ -1,8 +1,8 @@
 import { safeRelativePath } from '@shipwords/core/http';
-import { useAccount, waitForOrder } from '@shipwords/core/react/account';
+import { type AccountData, useAccount, waitForOrder } from '@shipwords/core/react/account';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { trackPaymentConfirmed } from '~/lib/billing-analytics';
+import { trackPaymentConfirmed, trackPurchase } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 
@@ -43,6 +43,7 @@ function ReturnPage() {
         track(status === 'paid' ? 'payment_confirmed' : 'payment_pending');
         if (status !== 'paid') return;
         trackPaymentConfirmed(order);
+        void trackOrderPurchase(order, () => active);
         void refresh();
         continueTimer = setTimeout(() => window.location.assign(next), CONTINUE_DELAY_MS);
       });
@@ -92,4 +93,17 @@ function ReturnPage() {
       </div>
     </div>
   );
+}
+
+async function trackOrderPurchase(orderId: string, isActive: () => boolean): Promise<void> {
+  try {
+    const response = await fetch('/api/billing/me');
+    if (!response.ok || !isActive()) return;
+    const data = (await response.json()) as Partial<AccountData> | null;
+    if (!isActive() || !Array.isArray(data?.orders)) return;
+    const found = data.orders.find((item) => item.id === orderId);
+    if (found?.status === 'paid') trackPurchase(found);
+  } catch {
+    // Analytics must never delay refresh, redirect, or UI state.
+  }
 }
