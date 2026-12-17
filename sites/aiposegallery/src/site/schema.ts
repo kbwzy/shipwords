@@ -31,3 +31,10 @@ export const poseRecoverySchedule = sqliteTable('pose_recovery_schedule', {
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: integer('next_attempt_at').notNull().default(0),
 });
+
+export const orderAnalytics = sqliteTable('order_analytics', {
+  orderId: text('order_id').primaryKey(),
+  gaClientId: text('ga_client_id'),
+  gaSessionId: text('ga_session_id'),
+  createdAt: integer('created_at').notNull(),
+});

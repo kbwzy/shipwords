@@ -8,6 +8,7 @@ import {
   handleReceipt,
   handleSyncOrder,
   handleWebhook,
+  type PaymentGrantedEvent,
   recentOrders,
   type SessionUser,
 } from './billing/handlers';
@@ -67,7 +68,10 @@ function createProvider(site: SiteConfig, env: CoreEnv): PaymentProvider {
   });
 }
 
-export function createCore(site: SiteConfig, options: { log?: Logger } = {}) {
+export function createCore(
+  site: SiteConfig,
+  options: { log?: Logger; onPaymentGranted?: (event: PaymentGrantedEvent) => void | Promise<void> } = {},
+) {
   const log = options.log ?? defaultLog;
   // env doesn't change within an isolate, so dependent objects are created lazily once and reused.
   let cached: {
@@ -89,7 +93,21 @@ export function createCore(site: SiteConfig, options: { log?: Logger } = {}) {
       return session ? { id: session.user.id, email: session.user.email, name: session.user.name } : null;
     };
     const provider = createProvider(site, env);
-    cached = { env, db, baseURL, auth, billing: { db, site, provider, baseURL, getUser, log } };
+    cached = {
+      env,
+      db,
+      baseURL,
+      auth,
+      billing: {
+        db,
+        site,
+        provider,
+        baseURL,
+        getUser,
+        log,
+        onPaymentGranted: options.onPaymentGranted,
+      },
+    };
     return cached;
   }
 

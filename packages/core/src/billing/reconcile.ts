@@ -3,6 +3,7 @@ import { grantCredits, revokeCredits } from '../credits/ledger';
 import { type Db, isConstraintError, newId } from '../db/client';
 import { creditAccounts, creditLots, orders, payments, subscriptions } from '../db/schema';
 import { findProduct, type SiteConfig } from '../site';
+import type { PaymentGrantedEvent } from './handlers';
 import type { CheckoutFact, PaymentFact, PaymentProvider, SubscriptionFact, WebhookTarget } from './provider';
 
 // Applies the provider's current state locally. Every function is safe to call repeatedly:
@@ -17,6 +18,7 @@ export interface ReconcileContext {
   site: SiteConfig;
   provider: PaymentProvider;
   log?: (message: string, details: Record<string, unknown>) => void;
+  onPaymentGranted?: (event: PaymentGrantedEvent) => void | Promise<void>;
 }
 
 function creditsFor(site: SiteConfig, fact: PaymentFact) {
@@ -140,6 +142,7 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
         ]
       : [];
     let grantRow = row;
+    let grantApplied = false;
     for (let attempt = 1; ; attempt++) {
       const initialRevoked = targetRevoked(
         {
@@ -150,7 +153,7 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
         credits.amount,
       );
       try {
-        await grantCredits(
+        const result = await grantCredits(
           db,
           {
             userId,
@@ -183,12 +186,32 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
             ...markOrderPaid,
           ],
         );
+        grantApplied = result.applied;
         break;
       } catch (error) {
         if (!isConstraintError(error, 'CHECK') || attempt >= MAX_ADJUST_ATTEMPTS) throw error;
         const fresh = await db.query.payments.findFirst({ where: eq(payments.id, row.id) });
         if (!fresh) throw error;
         grantRow = fresh;
+      }
+    }
+    if (grantApplied && ctx.onPaymentGranted) {
+      try {
+        await ctx.onPaymentGranted({
+          provider: fact.provider,
+          paymentRef: fact.paymentRef,
+          orderId: row.orderId,
+          userId,
+          productId,
+          amount: fact.amount,
+          currency: fact.currency,
+          paidAt: fact.paidAt ?? null,
+        });
+      } catch (error) {
+        ctx.log?.('payment granted hook failed', {
+          paymentRef: fact.paymentRef,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
   }

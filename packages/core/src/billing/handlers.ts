@@ -12,6 +12,17 @@ export interface SessionUser {
   name: string;
 }
 
+export interface PaymentGrantedEvent {
+  provider: string;
+  paymentRef: string;
+  orderId: string | null;
+  userId: string;
+  productId: string;
+  amount: number;
+  currency: string;
+  paidAt: number | null;
+}
+
 export interface BillingDeps {
   db: Db;
   site: SiteConfig;
@@ -19,6 +30,7 @@ export interface BillingDeps {
   baseURL: string;
   getUser: (request: Request) => Promise<SessionUser | null>;
   log: (message: string, details: Record<string, unknown>) => void;
+  onPaymentGranted?: (event: PaymentGrantedEvent) => void | Promise<void>;
 }
 
 const reconcileCtx = (deps: BillingDeps): ReconcileContext => ({
@@ -26,6 +38,7 @@ const reconcileCtx = (deps: BillingDeps): ReconcileContext => ({
   site: deps.site,
   provider: deps.provider,
   log: deps.log,
+  onPaymentGranted: deps.onPaymentGranted,
 });
 
 const safeReturnPath = safeRelativePath;

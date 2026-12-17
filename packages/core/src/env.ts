@@ -44,6 +44,9 @@ export interface CoreEnv {
   /** Rybbit collector endpoint (e.g. https://events.example.com/api); the site's /stats/* is proxied here. */
   RYBBIT_UPSTREAM?: string;
 
+  /** GA4 Measurement Protocol API secret for server-side purchase events; optional. */
+  GA4_MP_API_SECRET?: string;
+
   /** Secret for signing the guest device cookie. */
   GUEST_COOKIE_SECRET: string;
 }

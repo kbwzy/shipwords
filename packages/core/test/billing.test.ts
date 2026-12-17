@@ -1,13 +1,14 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import type Stripe from 'stripe';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BillingDeps,
   handleCheckout,
   handleReceipt,
   handleSyncOrder,
   handleWebhook,
+  type PaymentGrantedEvent,
   recentOrders,
 } from '../src/billing/handlers';
 import type {
@@ -539,5 +540,77 @@ describe('checkout', () => {
     expect(rows.get(refunded)).toMatchObject({ amountPaid: 1000, amountRefunded: 400, dispute: null });
     expect(rows.get(disputed)).toMatchObject({ amountRefunded: 0, dispute: 'open' });
     expect(rows.get(discounted)).toMatchObject({ amount: 1000, amountPaid: 800 });
+  });
+});
+
+describe('onPaymentGranted hook', () => {
+  it('calls the hook once on first grant and skips duplicates, refund updates, and restore grants', async () => {
+    const userId = uid();
+    const events: PaymentGrantedEvent[] = [];
+    const onPaymentGranted = vi.fn(async (event: PaymentGrantedEvent) => {
+      events.push(event);
+    });
+    const hookedDeps: BillingDeps = { ...deps, onPaymentGranted };
+    const paidAt = 1_700_000_000_000;
+    const payment = packPayment(userId, 'pi_hook_1', {
+      orderId: 'ord_hook_1',
+      amount: 899,
+      paidAt,
+    });
+    provider.payments.set(payment.paymentRef, payment);
+
+    await handleWebhook(
+      hookedDeps,
+      webhook({ eventId: 'evt_hook_1', type: 't', target: { kind: 'payment', ref: payment.paymentRef } }),
+    );
+    expect(onPaymentGranted).toHaveBeenCalledTimes(1);
+    expect(events[0]).toEqual({
+      provider: 'fake',
+      paymentRef: 'pi_hook_1',
+      orderId: 'ord_hook_1',
+      userId,
+      productId: 'pack_100',
+      amount: 899,
+      currency: 'usd',
+      paidAt,
+    });
+
+    // Repeated apply, refund, and dispute win (which calls grantCredits in step 3) must not re-fire the hook.
+    await applyPayment({ ...ctx(), onPaymentGranted }, payment);
+    await applyPayment({ ...ctx(), onPaymentGranted }, { ...payment, dispute: 'open', fetchedAt: ++clock });
+    await applyPayment({ ...ctx(), onPaymentGranted }, { ...payment, dispute: 'won', fetchedAt: ++clock });
+    await applyPayment(
+      { ...ctx(), onPaymentGranted },
+      { ...payment, amountRefunded: 500, fetchedAt: ++clock },
+    );
+
+    expect(onPaymentGranted).toHaveBeenCalledTimes(1);
+    expect((await getBalance(db, userId)).available).toBe(45);
+  });
+
+  it('swallows hook errors so credits are still granted and applyPayment succeeds', async () => {
+    const userId = uid();
+    const logMessages: Array<{ message: string; details: Record<string, unknown> }> = [];
+    const onPaymentGranted = vi.fn().mockRejectedValue(new Error('analytics unreachable'));
+    const outcome = await applyPayment(
+      {
+        db,
+        site,
+        provider,
+        log: (message, details) => logMessages.push({ message, details }),
+        onPaymentGranted,
+      },
+      packPayment(userId, 'pi_hook_err'),
+    );
+
+    expect(outcome).toBe('applied');
+    expect(onPaymentGranted).toHaveBeenCalledTimes(1);
+    expect((await getBalance(db, userId)).available).toBe(100);
+    expect(logMessages).toEqual([
+      {
+        message: 'payment granted hook failed',
+        details: { paymentRef: 'pi_hook_err', error: 'analytics unreachable' },
+      },
+    ]);
   });
 });
