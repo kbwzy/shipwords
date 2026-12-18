@@ -82,9 +82,25 @@ describe('parseGaCookies', () => {
         `_ga=GA1.1.notdigits.1700000000; ${sessionCookieName}=GS1.1.12345.1; _ga_BAD=%ZZ%invalid`,
       ),
     ).toEqual({ clientId: null, sessionId: null });
-    expect(parseGaCookies(`_ga=bad; ${sessionCookieName}=GS2.1.1700000000.1`)).toEqual({
+    expect(parseGaCookies(`_ga=bad; ${sessionCookieName}=GS1.1.12345.1`)).toEqual({
       clientId: null,
       sessionId: null,
+    });
+    expect(parseGaCookies(`_ga=bad; ${sessionCookieName}=GS2.1.s12345$o1`)).toEqual({
+      clientId: null,
+      sessionId: null,
+    });
+    expect(parseGaCookies(`_ga=bad; ${sessionCookieName}=GS2.1.o23$s1797566493`)).toEqual({
+      clientId: null,
+      sessionId: null,
+    });
+  });
+
+  it('parses GS2 session cookies (current GA4 format)', () => {
+    const header = `_ga=GA1.1.911056250.1794134826; ${sessionCookieName}=GS2.1.s1797566493$o23$g1$t1797566638$j60$l0$h0`;
+    expect(parseGaCookies(header)).toEqual({
+      clientId: '911056250.1794134826',
+      sessionId: '1797566493',
     });
   });
 
