@@ -80,7 +80,7 @@ function Layout() {
         <div><span className="footer-brand"><Icon name="mark" className="footer-mark" /> posegallery</span><p>A little more reference, a little less guesswork.</p></div>
         <div className="footer-links">
           <Link to="/poses">Pose library</Link><Link to="/pose-generator">Pose generator</Link>
-          <Link to="/pricing">Pricing</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/partners">Partners</Link>
+          <a href="/guides/">Guides</a><Link to="/pricing">Pricing</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/partners">Partners</Link>
           <Link to="/acceptable-use">Acceptable use</Link><Link to="/refunds">Refunds</Link><Link to="/dmca">DMCA</Link>
           <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
         </div>

@@ -20,6 +20,8 @@ export const PAGES = [
   '/gesture-drawing',
   '/female-pose-reference',
   '/male-pose-reference',
+  '/guides/',
+  '/guides/free-pose-reference-websites/',
   '/poses',
   ...POSE_CATEGORIES.map((entry) => `/poses/category/${entry.slug}`),
   ...POSES.map((pose) => `/poses/${pose.slug}`),
@@ -34,6 +36,8 @@ const PAGE_CONTENT_LASTMOD: Readonly<Record<string, string>> = {
   '/female-pose-reference': '2026-11-16',
   '/male-pose-reference': '2026-11-16',
   '/gesture-drawing': '2026-11-16',
+  '/guides/': '2026-12-18',
+  '/guides/free-pose-reference-websites/': '2026-12-18',
   '/poses/category/standing': '2026-11-16',
   '/poses/category/seated': '2026-11-15',
   '/poses/category/action': '2026-11-16',
@@ -85,7 +89,7 @@ const pagesWithPracticeLinks = new Set([
   ...POSES.map((pose) => `/poses/${pose.slug}`),
 ]);
 const SITEMAP_ENTRIES = PAGES.map((path) => {
-  if (!(path === '/' || path.startsWith('/poses') || path === '/female-pose-reference' || path === '/male-pose-reference' || path === '/gesture-drawing' || path === '/pose-generator')) return { path };
+  if (!(path === '/' || path.startsWith('/poses') || path === '/female-pose-reference' || path === '/male-pose-reference' || path === '/gesture-drawing' || path === '/pose-generator' || path === '/guides/' || path === '/guides/free-pose-reference-websites/')) return { path };
   const baseline = pagesWithPracticeLinks.has(path) ? PRACTICE_LINKS_LASTMOD : POSE_LIBRARY_LAST_MODIFIED;
   const specific = PAGE_CONTENT_LASTMOD[path];
   return { path, lastmod: specific && specific > baseline ? specific : baseline };
