@@ -12,9 +12,15 @@ export const GUIDES: readonly GuideEntry[] = [
     title: 'Free Pose Reference Websites for Artists (2026): 10 Sources Compared',
     description: 'Compare 10 free pose reference websites for artists in 2026: photo libraries, timed practice tools, 3D posers and an AI pose generator — by price, licence and use case.',
   },
+  {
+    path: '/guides/ai-pose-generator-vs-photo-pose-reference/',
+    title: 'AI Pose Generator vs. Photo Pose Reference: Which Should Artists Use?',
+    description: 'Compare AI pose generators and photo pose references for artists: what each is best at, cost, licences, limits, and which to use when no photo has the pose you need.',
+  },
 ];
 
 export const FREE_POSE_REFERENCE_WEBSITES_GUIDE = GUIDES[0]!;
+export const AI_POSE_GENERATOR_VS_PHOTO_POSE_REFERENCE_GUIDE = GUIDES[1]!;
 
 /** Every published guide path plus the index; each is served with its trailing slash. */
 export const GUIDE_PATHS: ReadonlySet<string> = new Set(['/guides/', ...GUIDES.map((guide) => guide.path)]);

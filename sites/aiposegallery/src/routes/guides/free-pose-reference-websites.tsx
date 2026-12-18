@@ -254,6 +254,7 @@ function FreePoseReferenceWebsitesGuide() {
         <li><Link to="/pose-generator">AI pose generator</Link> — turn a photo or a description into a new pose</li>
         <li><Link to="/gesture-drawing">Gesture drawing practice timer</Link></li>
         <li><Link to="/female-pose-reference">Female pose reference</Link> · <Link to="/male-pose-reference">Male pose reference</Link></li>
+        <li><a href="/guides/ai-pose-generator-vs-photo-pose-reference/">AI pose generator vs. photo pose reference</a></li>
       </ul>
     </article>
   );

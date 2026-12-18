@@ -36,6 +36,11 @@
 .guide-table td:nth-child(2) a { color: var(--cream); }
 .guide-table td:nth-child(2) a:hover { color: var(--amber); }
 
+/* A comparison table whose first column names the criterion (no rank): keep that label readable and leave the other columns regular weight. */
+.guide-table-compare td:first-child { width: auto; min-width: 9.5rem; color: var(--cream); font-family: inherit; font-size: 13px; font-weight: 600; }
+.guide-table-compare td:nth-child(2) { color: var(--cream-soft); font-weight: 400; }
+.guide-table-compare th:first-child { min-width: 9.5rem; }
+
 .guides-index h1 { margin: 18px 0 14px; font: 400 clamp(34px, 5vw, 56px) / 1.08 var(--serif); letter-spacing: -.035em; color: var(--cream); }
 .guides-index > p { max-width: 70ch; margin: 0 0 18px; color: var(--cream-soft); font-size: 17px; line-height: 1.7; }
 .guides-list { display: grid; gap: 18px; margin: 32px 0 0; padding: 0; list-style: none; }

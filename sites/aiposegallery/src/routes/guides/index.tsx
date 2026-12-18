@@ -5,7 +5,7 @@ import site from '../../../site.config';
 import '../guides.css';
 
 const pageTitle = 'Guides for Artists | AI Pose Gallery';
-const pageDescription = 'Guides for artists from AI Pose Gallery, starting with a comparison of 10 free pose reference websites: photo libraries, timed practice tools, 3D posers and an AI pose generator.';
+const pageDescription = 'Guides for artists from AI Pose Gallery, including a comparison of 10 free pose reference websites (photo libraries, timed practice tools, 3D posers and an AI pose generator) and a guide to AI pose generators vs. photo pose references.';
 
 export const Route = createFileRoute('/guides/')({
   head: () =>
