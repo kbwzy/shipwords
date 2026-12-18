@@ -202,3 +202,85 @@ it.each([
   const history = await handlePoseHttp(new Request(`${origin}/api/pose/jobs`), deps);
   expect(await history.json()).toEqual({ jobs: [{ id, status: 'failed', createdAt, error }] });
 });
+
+it('reports the server-computed trial quota on session and quota routes without leaking data',async()=>{
+  const origin='https://aiposegallery.example',cookieSecret='q'.repeat(48),ipHashSecret='i'.repeat(48);
+  const workflow={async create(){},async get(){return {async status(){return {status:'queued'};}};}};
+  const deps={db:env.DB,bucket:env.TEST_MEDIA as R2Bucket,workflow,origin,cookieSecret,ipHashSecret};
+  const first=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.200.21'}}),deps);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('cache-control')).toContain('no-store');
+  const body=await first.json() as {ready:boolean;remaining:number;dailyOwnerLimit:number;dailySiteLimit:number};
+  // A brand-new visitor sees a count within the owner allowance, already capped by the shared budgets.
+  expect(body).toMatchObject({ready:true,dailyOwnerLimit:3,dailySiteLimit:30});
+  expect(body.remaining).toBeGreaterThan(0);
+  expect(body.remaining).toBeLessThanOrEqual(3);
+  expect(first.headers.get('set-cookie')).toContain('HttpOnly');
+  const cookie=first.headers.get('set-cookie')!.split(';')[0]!;
+
+  // The quota route mirrors the session body for the same session.
+  const quota=await handlePoseHttp(new Request(`${origin}/api/pose/quota`,{headers:{cookie,'cf-connecting-ip':'203.0.200.21'}}),deps);
+  expect(await quota.json()).toMatchObject({remaining:body.remaining});
+  expect(quota.headers.get('cache-control')).toContain('no-store');
+
+  // Each fresh visitor consumes an IP slot; four are allowed, the fifth is denied by the IP cap.
+  let before=body.remaining;
+  for(let i=0;i<5;i++) {
+    const visitor=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.200.21'}}),deps);
+    const visitorCookie=visitor.headers.get('set-cookie')!.split(';')[0]!;
+    const key=`request_${crypto.randomUUID()}`;
+    const form=new FormData();form.set('consent','yes');form.set('prompt','stand');
+    const created=await handlePoseHttp(new Request(`${origin}/api/pose/jobs`,{method:'POST',headers:{origin,cookie:visitorCookie,'idempotency-key':key,'cf-connecting-ip':'203.0.200.21'},body:form}),deps);
+    if(i<4) {
+      expect(created.status,`request ${i}`).toBe(202);
+      const accepted=await created.json() as {remaining:number};
+      expect(accepted.remaining).toBeLessThanOrEqual(before);
+      before=accepted.remaining;
+    } else {
+      expect(created.status,`request ${i}`).toBe(429);
+      const denied=await created.json() as {reason:string;remaining:number};
+      expect(denied).toMatchObject({status:'trial_limit_reached',reason:'ip_limit',remaining:0});
+    }
+  }
+  // A fresh session on the exhausted IP sees the honest reduced count.
+  const fresh=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.200.21'}}),deps);
+  expect(await fresh.json()).toMatchObject({remaining:0});
+
+  // A different IP keeps a fresh allowance.
+  const other=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.201.21'}}),deps);
+  const otherBody=await other.json() as {remaining:number};
+  expect(otherBody.remaining).toBeGreaterThan(0);
+
+  // Quota requires a session and a verifiable IP hash.
+  expect((await handlePoseHttp(new Request(`${origin}/api/pose/quota`),deps)).status).toBe(401);
+  expect((await handlePoseHttp(new Request(`${origin}/api/pose/quota`,{headers:{cookie,'cf-connecting-ip':'203.0.200.21'}}),{...deps,ipHashSecret:undefined})).status).toBe(503);
+});
+
+it('serves the verified result as an attachment only with the download parameter',async()=>{
+  const origin='https://aiposegallery.example',cookieSecret='d'.repeat(48),ipHashSecret='i'.repeat(48);
+  const workflow={async create(){},async get(){return {async status(){return {status:'queued'};}};}};
+  const deps={db:env.DB,bucket:env.TEST_MEDIA as R2Bucket,workflow,origin,cookieSecret,ipHashSecret};
+  const session=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.202.31'}}),deps);
+  const cookie=session.headers.get('set-cookie')!.split(';')[0]!;
+  const key=`request_${crypto.randomUUID()}`;
+  const form=new FormData();form.set('consent','yes');form.set('prompt','stand');
+  const created=await handlePoseHttp(new Request(`${origin}/api/pose/jobs`,{method:'POST',headers:{origin,cookie,'idempotency-key':key,'cf-connecting-ip':'203.0.202.31'},body:form}),deps);
+  expect(created.status).toBe(202);
+  const {id}=await created.json() as {id:string};
+  const owner=await poseSessionOwner(new Request(origin,{headers:{cookie}}),cookieSecret);
+  const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+  const output=await putPrivateImage(deps.bucket,owner!,'result',png,'image/png');
+  await deps.db.prepare("UPDATE pose_requests SET status='succeeded', output_key=? WHERE id=?").bind(output,id).run();
+
+  const inline=await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}/result`,{headers:{cookie}}),deps);
+  expect(inline.headers.get('content-disposition')).toBe('inline');
+  const attachment=await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}/result?download=1`,{headers:{cookie}}),deps);
+  expect(attachment.headers.get('content-disposition')).toBe('attachment; filename="pose-result.png"');
+  expect(attachment.headers.get('cache-control')).toBe('private, no-store');
+  expect(attachment.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(Array.from(new Uint8Array(await attachment.arrayBuffer()))).toEqual(Array.from(png));
+  // Another session's cookie cannot download it either way.
+  const other=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.203.31'}}),deps);
+  const otherCookie=other.headers.get('set-cookie')!.split(';')[0]!;
+  expect((await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}/result?download=1`,{headers:{cookie:otherCookie}}),deps)).status).toBe(404);
+});

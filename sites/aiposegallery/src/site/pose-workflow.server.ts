@@ -30,7 +30,7 @@ export type PoseWorkflowDependencies = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const quoteKey = (id: string) => `pose-tasks/${id}/quoted-request.json`;
 const resultKey = (id: string) => `pose-tasks/${id}/result.json`;
-const REFUNDABLE_FAILURES = new Set(['multi_person_prompt_blocked', 'prompt_screening_unavailable', 'prompt_blocked', 'prompt_review_required', 'quote_unavailable_or_over_budget', 'quote_expired_or_invalid', 'workflow_pre_submit_failed']);
+const REFUNDABLE_FAILURES = new Set(['multi_person_prompt_blocked', 'prompt_screening_unavailable', 'prompt_blocked', 'prompt_review_required', 'quote_unavailable_or_over_budget', 'quote_expired_or_invalid', 'workflow_pre_submit_failed', 'workflow_dispatch_failed']);
 
 const MEDIA_KEY = /^pose-media\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

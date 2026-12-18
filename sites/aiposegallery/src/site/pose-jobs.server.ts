@@ -1,8 +1,9 @@
-import { admitTrialPoseRequest, poseIpPrefixHash } from './pose-admission.server.ts';
+import { admitTrialPoseRequest, poseIpPrefixHash, poseTrialQuota, poseTrialRemaining } from './pose-admission.server.ts';
 import { admitPaidPoseRequest } from './pose-admission.server.ts';
 import { parsePoseRequest, PoseRequestError } from './pose-request.server.ts';
 import { poseSessionOwner } from './pose-session.server.ts';
-import { poseInputDigest, storePoseTaskInput } from './pose-task-input.server.ts';
+import { discardPoseTaskInput, poseInputDigest, storePoseTaskInput } from './pose-task-input.server.ts';
+import { transitionPoseRequest } from './pose-lifecycle.server.ts';
 import { validImageDimensions } from './private-media.server.ts';
 
 type JobRow = {id:string;status:string};
@@ -14,6 +15,8 @@ type Dependencies = {db:D1Database;bucket:R2Bucket;workflow:PoseWorkflow;origin:
 };
 const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const validKey=(value:string|null):value is string => !!value && /^[A-Za-z0-9_-]{8,128}$/.test(value);
+/** Remove an uncharged, undispatched admission; never touch a row a concurrent request already charged. */
+const discardUnchargedAdmission=(db:D1Database,id:string)=>db.prepare("DELETE FROM pose_requests WHERE id = ? AND status = 'accepted' AND upstream_job_id IS NULL AND NOT EXISTS (SELECT 1 FROM credit_ledger WHERE idem_key = 'spend:pose:task:' || ?)").bind(id,id).run();
 
 /** This is a server primitive; the public route must remain closed until the workflow and retention controls are ready. */
 export async function createPoseJob(request:Request,deps:Dependencies):Promise<Response> {
@@ -41,28 +44,82 @@ export async function createPoseJob(request:Request,deps:Dependencies):Promise<R
     const admitted=paid
       ? await admitPaidPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash,userId:payer!.id})
       : await admitTrialPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash});
-    if(admitted.kind==='limit')return json(paid
-      ? {error:'Daily generation limit reached. Please try again tomorrow.',status:'daily_limit_reached'}
-      : {error:'The daily trial limit has been reached.',status:'trial_limit_reached'},429);
+    if(admitted.kind==='limit') {
+      if(paid)return json({error:'Daily generation limit reached. Please try again tomorrow.',status:'daily_limit_reached'},429);
+      const quota=await poseTrialQuota(deps.db,{ownerId:guestOwnerId,ipHash,nowMs});
+      return json({error:'The daily trial limit has been reached.',status:'trial_limit_reached',
+        reason:quota.siteRemaining===0?'site_limit':quota.ipRemaining===0?'ip_limit':'owner_limit',remaining:0},429);
+    }
     if(admitted.kind==='conflict')return json({error:'This request key was already used for different input or identity.'},409);
     if(admitted.status!=='accepted')return json({id:admitted.id,status:admitted.status},202);
-    await storePoseTaskInput(deps.bucket,admitted.id,guestOwnerId,input);
+    try {await storePoseTaskInput(deps.bucket,admitted.id,guestOwnerId,input);}
+    catch {
+      // Nothing was charged or dispatched yet. A fresh admission is discarded so the
+      // same request key can retry; a replay keeps its existing row in case a
+      // concurrent workflow already moved it past accepted.
+      const removed=await discardUnchargedAdmission(deps.db,admitted.id);
+      if(removed.meta.changes) await discardPoseTaskInput(deps.bucket,admitted.id);
+      return json({error:'Could not save the request input. Please try again.',status:'input_storage_failed'},503);
+    }
+    /** Send one stored admission to the workflow, then answer with the billing mode and remaining trial allowance. */
+    const sendToWorkflow=async(id:string,billing:'credits'|'trial'):Promise<Response>=> {
+      try {await deps.workflow.create({id,params:{jobId:id}});}
+      catch {
+        // A lost response or duplicate must never cause a second Workflow ID or provider key.
+        try {const instance=await deps.workflow.get(id);const state=await instance.status();if(!['queued','running','paused','waiting','waitingForPause','complete'].includes(state.status))throw new Error('workflow unavailable');}
+        catch {
+          // Dispatch was not confirmed. Only fail the row if no concurrent workflow step
+          // already moved it past accepted; then refund a paid attempt and clear the input.
+          const marked=await transitionPoseRequest(deps.db,{id,from:'accepted',to:'failed',nowMs:Date.now(),errorCode:'workflow_dispatch_failed'}).catch(()=>false);
+          if(marked) {
+            if(billing==='credits'&&deps.ledger) {
+              try {await deps.ledger.refund(requestKey,id);} catch { /* The recovery scheduler retries the refund. */ }
+            }
+            await discardPoseTaskInput(deps.bucket,id);
+          }
+          return json({error:'Could not confirm task dispatch. Check the same request before trying again.',...(marked?{status:'workflow_dispatch_failed'}:{}),id},503);
+        }
+      }
+      if(billing==='credits')return json({id,status:'accepted',billing},202);
+      const quota=await poseTrialQuota(deps.db,{ownerId:guestOwnerId,ipHash,nowMs});
+      return json({id,status:'accepted',billing,remaining:poseTrialRemaining(quota)},202);
+    };
     if(paid&&deps.ledger&&payer) {
       const outcome=await deps.ledger.spend(payer.id,requestKey,admitted.id);
       if(outcome!=='ok') {
+        if(outcome==='insufficient') {
+          // spendCredits throws before writing anything on a low balance, so no charge
+          // exists for this task. Discard the admission and its stored input instead of
+          // leaving a permanent accepted row that later shows as needing attention.
+          const removed=await discardUnchargedAdmission(deps.db,admitted.id);
+          if(removed.meta.changes) {
+            await discardPoseTaskInput(deps.bucket,admitted.id);
+            // A signed-in visitor with no credits may continue on the guest trial this
+            // cookie owner and IP still have left: signing in never grants extra free
+            // generations. The retried request stays a trial row (user_id IS NULL) owned
+            // by the session cookie, so there is no double charge and no quota
+            // amplification through account cycling, and the same (owner, key) cannot
+            // hold a paid and a trial admission at once.
+            const quota=await poseTrialQuota(deps.db,{ownerId:guestOwnerId,ipHash,nowMs});
+            if(poseTrialRemaining(quota)>0) {
+              const trial=await admitTrialPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash});
+              if(trial.kind==='accepted'&&trial.status==='accepted') {
+                try {await storePoseTaskInput(deps.bucket,trial.id,guestOwnerId,input);}
+                catch {return json({error:'Could not save the request input. Please try again.',status:'input_storage_failed'},503);}
+                return sendToWorkflow(trial.id,'trial');
+              }
+              if(trial.kind==='existing')return json({id:trial.id,status:trial.status},202);
+            }
+          }
+          return json({error:'Not enough credits. Buy a pack from Pricing to continue.',status:'credits_required'},402);
+        }
         // A ledger error can be a lost response after a committed charge. Keep the
         // admission and task ID so a retry cannot create a second charge.
-        if(outcome==='insufficient')return json({error:'Not enough credits. Buy a pack from Pricing to continue.',status:'credits_required'},402);
         return json({error:'Generation is temporarily unavailable. Please try again later.'},503);
       }
+      return sendToWorkflow(admitted.id,'credits');
     }
-    try {await deps.workflow.create({id:admitted.id,params:{jobId:admitted.id}});}
-    catch {
-      // A lost response or duplicate must never cause a second Workflow ID or provider key.
-      try {const instance=await deps.workflow.get(admitted.id);const state=await instance.status();if(!['queued','running','paused','waiting','waitingForPause','complete'].includes(state.status))throw new Error('workflow unavailable');}
-      catch {return json({error:'Could not confirm task dispatch. Check the same request before trying again.',id:admitted.id},503);}
-    }
-    return json({id:admitted.id,status:'accepted',billing:paid?'credits':'trial'},202);
+    return sendToWorkflow(admitted.id,'trial');
   } catch(error) {
     if(error instanceof PoseRequestError)return json({error:error.message},error.status);
     return json({error:'Could not prepare the task. Check the previous request before retrying.'},503);

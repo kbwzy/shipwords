@@ -46,7 +46,7 @@ describe('pose workspace API', () => {
     expect(defaultHtml).toContain('Generation is not available here');
     expect(defaultHtml).not.toContain('Test integration');
     expect(remoteHtml).toContain('Guests can request up to 3 free images per session each UTC day, subject to shared daily limits.');
-    expect(remoteHtml).toContain('Failed requests may count. Signed-in requests use one credit from a one-time pack.');
+    expect(remoteHtml).toContain('Failed requests may count. Signed-in requests use one credit from a one-time pack, and if no credit is left they may still use the same guest trial.');
     expect(remoteHtml).toContain('/pose-edit-before.webp');
     expect(remoteHtml).toContain('/pose-edit-after.webp');
     expect(remoteHtml).toContain('A seated AI-generated figure changed to a standing pose with this tool.');

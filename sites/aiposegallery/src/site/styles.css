@@ -45,6 +45,9 @@ h3 { font-size: 1.1rem; margin: 1.4rem 0 .5rem; }
 .lead, .muted { color: var(--muted-cream); }
 .mono { font-family: var(--mono); }
 .error { color: #e0704f; }
+.checkout-fallback { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; padding: 12px 16px; background: var(--paper-deep); border: 1px solid var(--amber); border-radius: 3px; color: var(--ink); font-size: 12px; }
+.checkout-fallback strong { font-family: var(--serif); font-size: 14px; font-weight: 400; }
+.checkout-fallback a { color: var(--amber-deep); font-weight: 700; }
 .notice { padding: .9rem 1rem; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--stage-panel); color: var(--muted-cream); font-size: 13px; }
 
 /* Base buttons and inputs. Components style their own panels; these cover pages and dialogs. */
@@ -220,6 +223,8 @@ label { display: grid; gap: .3rem; font-size: 12px; color: var(--muted-cream); }
 .plan { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 18px; background: var(--paper); color: var(--ink); border: 1px solid transparent; border-radius: 3px; box-shadow: var(--shadow-card); }
 .plan--featured { border-color: var(--amber-deep); box-shadow: 0 0 0 1px var(--amber-deep), var(--shadow-card); }
 .plan-badge { position: absolute; top: -10px; right: 14px; padding: 4px 8px; border-radius: 2px; background: var(--amber); color: #1a120a; font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: .1em; }
+.plan-badge--entry { right: auto; left: 14px; background: var(--paper); color: var(--ink); border: 1px solid var(--amber); }
+.plan-entry-note { color: var(--ink); font-weight: 600; }
 .plan h3 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 400; color: var(--ink); }
 .plan .price { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
 .plan .plan-unit { margin: 0; color: var(--muted-paper); font-family: var(--mono); font-size: 11px; }

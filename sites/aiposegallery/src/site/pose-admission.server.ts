@@ -74,7 +74,34 @@ export async function admitPoseRequest(db: D1Database, input: {
 }
 /** Public trial admission always uses the server-owned limits; a request body cannot raise them. */
 export function admitTrialPoseRequest(db: D1Database, input: {ownerId:string;requestKey:string;inputDigest:string;nowMs:number;ipHash:string}) {
-  return admitPoseRequest(db, {...input, dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit, dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit, dailyIpLimit:12});
+  return admitPoseRequest(db, {...input, dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit, dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit, dailyIpLimit:POSE_TRIAL_LIMITS.dailyIpLimit});
+}
+
+/**
+ * Server-computed remaining trial allowance for an owner/IP pair today, in the order
+ * the admission SQL checks them. The count includes failed or uncertain jobs because a
+ * claimed slot is never released. Callers must supply a verified owner and IP hash;
+ * the response never reveals any other visitor's data or a raw address.
+ */
+export async function poseTrialQuota(db: D1Database, input: {ownerId:string;ipHash:string|null;nowMs:number}): Promise<{siteRemaining:number;ownerRemaining:number;ipRemaining:number|null}> {
+  if (!/^[A-Za-z0-9_:-]{1,160}$/.test(input.ownerId) || (input.ipHash !== null && !/^[a-f0-9]{64}$/.test(input.ipHash)) || !Number.isSafeInteger(input.nowMs) || input.nowMs < 0) throw new Error('Invalid pose quota parameters');
+  const day = new Date(input.nowMs).toISOString().slice(0, 10);
+  const remaining = (used: number, limit: number) => Math.max(0, limit - used);
+  const [site, owner, ip] = await Promise.all([
+    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
+    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE owner_id = ? AND day = ?').bind(input.ownerId, day).first<{count:number}>(),
+    input.ipHash ? db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(input.ipHash, day).first<{count:number}>() : null,
+  ]);
+  return {
+    siteRemaining: remaining(site?.count ?? 0, POSE_TRIAL_LIMITS.dailySiteLimit),
+    ownerRemaining: remaining(owner?.count ?? 0, POSE_TRIAL_LIMITS.dailyOwnerLimit),
+    ipRemaining: ip ? remaining(ip.count ?? 0, POSE_TRIAL_LIMITS.dailyIpLimit) : null,
+  };
+}
+
+/** The strictest allowance that applies to this visitor right now; null when no IP hash is available. */
+export function poseTrialRemaining(quota:{siteRemaining:number;ownerRemaining:number;ipRemaining:number|null}):number {
+  return Math.min(quota.siteRemaining, quota.ownerRemaining, quota.ipRemaining ?? Number.POSITIVE_INFINITY);
 }
 
 /** Paid requests bypass the trial budget; the generous caps are only a fail-safe backstop. */

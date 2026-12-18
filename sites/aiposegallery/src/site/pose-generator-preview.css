@@ -159,6 +159,10 @@
 .pg-preview__recovery-dismiss { align-self: flex-start; margin: 12px 0 0; cursor: pointer; }
 .pg-preview__privacy, .pg-preview__result, .pg-preview__error { margin: 16px 0 0; color: #6f6553; font-size: 11px; line-height: 1.55; }
 .pg-preview__error { color: #9a3f2f; }
+.pg-preview__quota { margin: 10px 0 0; color: #8a6a34; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.pg-preview__offer { margin: 16px 0 0; padding: 14px 16px; background: #f7f0dd; border: 1px solid #e8a04c; border-radius: 3px; }
+.pg-preview__offer strong { display: block; margin: 0 0 6px; font-family: "Iowan Old Style", Georgia, serif; font-size: 15px; font-weight: 400; color: #201812; }
+.pg-preview__offer p { margin: 0 0 4px; color: #6f6553; font-size: 11px; line-height: 1.55; }
 .pg-preview__result { padding: 18px 0 0; border-top: 1px solid #cfc6ad; }
 .pg-preview__result strong { color: #201812; font-size: 12px; }
 .pg-preview__result p { margin: 7px 0 0; font-size: 11px; line-height: 1.5; }

@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/react-router';
 import { analyticsScripts } from '@shipwords/core/analytics';
-import type { ReactNode } from 'react';
+import { captureAttribution } from '@shipwords/core/react/attribution';
+import { type ReactNode, useEffect } from 'react';
 import { getLocale } from '~/paraglide/runtime.js';
 import { getPublicConfig } from '~/lib/public-config';
 import { authClient } from '~/lib/auth';
@@ -41,6 +42,9 @@ function Layout() {
   const config = Route.useLoaderData() as unknown as { googleClientId?: string | null } | undefined;
   const session = authClient(config?.googleClientId ?? null).useSession();
   const user = session.data?.user;
+  // Records the first touch (UTM/referrer/landing path) in a cookie the auth server
+  // reads at sign-up; without this call every user_attribution row stores NULLs.
+  useEffect(() => { captureAttribution(); }, []);
   return (
     <div className="site-shell">
       <header className="site-header">

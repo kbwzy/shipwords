@@ -427,14 +427,14 @@ describe('quick pose selection', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previous-result');
     vi.mocked(fetch).mockResolvedValueOnce(new Response('image bytes', { headers: { 'content-type': 'image/png' } }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(vi.mocked(fetch).mock.calls[1]![0]).toBe(`/api/pose/jobs/${id}/result`);
+    expect(vi.mocked(fetch).mock.calls[1]![0]).toBe(`/api/pose/jobs/${id}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
     vi.mocked(fetch).mockResolvedValueOnce(new Response('unavailable', { status: 404 }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const previousPanel = download.parent!;
     expect(previousPanel.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(1);
-    expect(vi.mocked(fetch).mock.calls[2]![0]).toBe(`/api/pose/jobs/${id}/result`);
+    expect(vi.mocked(fetch).mock.calls[2]![0]).toBe(`/api/pose/jobs/${id}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
     vi.mocked(fetch).mockResolvedValueOnce(new Response('image bytes', { headers: { 'content-type': 'image/png' } }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });

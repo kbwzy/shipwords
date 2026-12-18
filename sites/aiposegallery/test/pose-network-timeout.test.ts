@@ -40,7 +40,7 @@ describe('interrupted generation requests', () => {
       if (input === '/api/pose/session') return new Response(null, { status: 204 });
       if (input === '/api/pose/jobs') return new Response(JSON.stringify({ id: ++submitted === 1 ? first : second, status: 'queued' }), { headers: { 'content-type': 'application/json' } });
       if (input === `/api/pose/jobs/${first}`) return new Response(JSON.stringify({ id: first, status: 'succeeded', resultUrl: `/api/pose/jobs/${first}/result` }), { headers: { 'content-type': 'application/json' } });
-      if (input === `/api/pose/jobs/${first}/result`) return new Response('mock image', { headers: { 'content-type': 'image/png' } });
+      if (input === `/api/pose/jobs/${first}/result?download=1`) return new Response('mock image', { headers: { 'content-type': 'image/png' } });
       throw new Error(`Unexpected request: ${String(input)}`);
     });
     const { app, fire, gtag } = await mount(null, fetcher as typeof fetch);
@@ -62,7 +62,7 @@ describe('interrupted generation requests', () => {
     vi.stubGlobal('document', { createElement: () => ({ click }) });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previous-result');
     await act(async () => { previous.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fetcher.mock.calls.map(([url]) => url)).toContain(`/api/pose/jobs/${first}/result`);
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain(`/api/pose/jobs/${first}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
     expect(submitted).toBe(2);
     await act(() => renderer!.unmount()); renderer = undefined;
@@ -127,6 +127,46 @@ describe('interrupted generation requests', () => {
     expect(gtag.mock.calls).toContainEqual(['event', 'pose_credit_offer_shown']);
     expect(getStored()).toBeNull();
     expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+  });
+
+  it('shows the honest exhausted-trial copy with the per-image price and the reason', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ status: 'trial_limit_reached', error: 'The daily trial limit has been reached.', reason: 'owner_limit', remaining: 0 }, { status: 429 }));
+    const { app } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const text = JSON.stringify(app.toJSON());
+    expect(text).toContain('You’ve used your 3 free generations today');
+    expect(text).toContain('$1.00 / credit');
+    expect(text).toContain('never expire, no subscription');
+    expect(text).toContain('Free generations reset at 00:00 UTC.');
+    expect(text).not.toContain('Free trial unavailable right now');
+    // The server-computed quota indicator shows the exhausted state.
+    expect(text).toContain('0 / 3 free generations left today');
+  });
+
+  it('shows the quota indicator from the server count after each accepted trial', async () => {
+    let created = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ id: `11234567-89ab-4cde-8fab-0123456789ab${created++}`, status: 'accepted', billing: 'trial', remaining: 1 }, { headers: { 'content-type': 'application/json' } }));
+    const { app } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    expect(JSON.stringify(app.toJSON())).not.toContain('free generations left today');
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(app.toJSON())).toContain('1 / 3 free generations left today');
+    // A paid generation clears the trial indicator instead of counting down further.
+    const paidFetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ id: '21234567-89ab-4cde-8fab-0123456789ab', status: 'accepted', billing: 'credits' }, { headers: { 'content-type': 'application/json' } }));
+    const paidApp = await mount(null, paidFetcher as typeof fetch);
+    await act(() => paidApp.app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => paidApp.app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { paidApp.app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(paidApp.app.toJSON())).not.toContain('free generations left today');
   });
 
   it.each(upperBodyLibraryPoses)('prepares the whole $id image for a mocked generation request', async (pose) => {
@@ -321,7 +361,7 @@ describe('interrupted generation requests', () => {
     const { app, fire } = await mount(id, fetcher as typeof fetch);
     const download = app.root.find((node) => node.type === 'button' && node.children.includes('Download previous result ↓'));
     await act(async () => { download.props.onClick(); await Promise.resolve(); });
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result?download=1`]);
     await fire(60_000);
     expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
     expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(1);
@@ -331,6 +371,6 @@ describe('interrupted generation requests', () => {
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(click).toHaveBeenCalledOnce();
     expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(0);
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`, `/api/pose/jobs/${id}/result`]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result?download=1`, `/api/pose/jobs/${id}/result?download=1`]);
   });
 });
