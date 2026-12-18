@@ -264,6 +264,88 @@ describe('Waffo sandbox billing', () => {
     });
   });
 
+  it('maps chargeback and dispute events to reconcile targets and ignores dispute messages', async () => {
+    const provider = new WaffoProvider({ merchantId: 'MER_0123456789abcdefghijkl', privateKey: TEST_PRIVATE_KEY, environment: 'test', storeId: 'STO_0123456789abcdefghijkl', enabled: true, products: [product], fetcher: waffoFetcher(null) });
+    const paymentId = 'PAY_6eYCunG3IMmIgcQOnaXdoA';
+    const envelope = { mode: 'test', storeId: 'STO_0123456789abcdefghijkl' } as const;
+    const cases: { eventType: string; data: Record<string, unknown>; target: unknown }[] = [
+      {
+        eventType: 'chargeback.filed',
+        data: {
+          orderId: 'ORD_5dXBtmF2HLlHfbPNm0Wcnz',
+          orderMerchantExternalId: 'ord_1',
+          paymentId,
+          paymentStatus: 'succeeded',
+          chargeback: { chargebackId: 'CHB_1', pspChargebackId: 'D2026110400001', lifeCycle: 'FIRST_CYCLE', status: 'ACTION_REQUIRED', disputedAmount: '4.99', currency: 'USD' },
+        },
+        target: { kind: 'checkout', ref: 'ord_1' },
+      },
+      {
+        eventType: 'chargeback.updated',
+        data: {
+          orderId: 'ORD_5dXBtmF2HLlHfbPNm0Wcnz',
+          paymentId,
+          chargeback: { chargebackId: 'CHB_1', pspChargebackId: 'D2026110400001', lifeCycle: 'FIRST_CYCLE', status: 'UNDER_REVIEW', previousStatus: 'ACTION_REQUIRED', disputedAmount: '4.99', currency: 'USD' },
+        },
+        target: { kind: 'payment', ref: paymentId },
+      },
+      {
+        eventType: 'dispute.created',
+        data: { dispute: { disputeId: 'DSP_1', source: 'wechat', status: 'open', escalated: false, paymentId, orderId: 'ORD_5dXBtmF2HLlHfbPNm0Wcnz', amount: '4.99', currency: 'USD' } },
+        target: { kind: 'payment', ref: paymentId },
+      },
+      {
+        eventType: 'dispute.updated',
+        data: { dispute: { disputeId: 'DSP_1', source: 'portal', status: 'resolved', previousStatus: 'waiting_buyer', escalated: false, paymentId, orderId: 'ORD_5dXBtmF2HLlHfbPNm0Wcnz', amount: '4.99', currency: 'USD' } },
+        target: { kind: 'payment', ref: paymentId },
+      },
+      {
+        eventType: 'dispute.message_received',
+        data: { dispute: { disputeId: 'DSP_1', source: 'wechat', status: 'in_progress', paymentId, orderId: 'ORD_5dXBtmF2HLlHfbPNm0Wcnz', message: { messageId: 'DMSG_1', authorType: 'buyer', body: 'Any update?' } } },
+        target: null,
+      },
+    ];
+    for (const item of cases) {
+      await signedEvent({ id: `DSP_${item.eventType}`, eventId: `evt_${item.eventType}`, eventType: item.eventType, ...envelope, data: item.data }, async (request) => {
+        const trigger = await provider.parseWebhook(request());
+        expect(trigger.type).toBe(item.eventType);
+        expect(trigger.target).toEqual(item.target);
+      });
+    }
+    const messageEventId = `evt_${crypto.randomUUID()}`;
+    await signedEvent({ id: 'DSP_msg', eventId: messageEventId, eventType: 'dispute.message_received', ...envelope, data: cases[4]!.data }, async (request) => {
+      const response = await handleWebhook(deps(provider), request());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ received: true, ignored: true });
+    });
+    expect(await db.query.webhookEvents.findFirst({ where: eq(webhookEvents.eventId, messageEventId) })).toBeUndefined();
+  });
+
+  it('claws back credits on a chargeback event and restores them when the provider reports a won dispute', async () => {
+    const userId = `u_${crypto.randomUUID()}`;
+    const order = orderFixture(userId);
+    const payment = order.payments![0]!;
+    const provider = new WaffoProvider({ merchantId: 'MER_0123456789abcdefghijkl', privateKey: TEST_PRIVATE_KEY, environment: 'test', storeId: 'STO_0123456789abcdefghijkl', enabled: true, products: [product], fetcher: waffoFetcher(order) });
+    const send = async (id: string, eventType: string, data: Record<string, unknown>) => {
+      let status = 0;
+      await signedEvent({ id, eventId: id, eventType, mode: 'test', storeId: 'STO_0123456789abcdefghijkl', data }, async (request) => {
+        const response = await handleWebhook(deps(provider), request());
+        expect(await response.json()).toMatchObject({ received: true });
+        status = response.status;
+      });
+      return status;
+    };
+    expect(await send('evt_cb_order', 'order.completed', { orderId: 'ORD_1', orderMerchantExternalId: 'ord_1' })).toBe(200);
+    expect((await getBalance(db, userId)).available).toBe(5);
+    payment.chargebacks = [{ id: 'CHB_1', status: 'open', amount: { amount: '4.99', currency: 'USD' } }];
+    expect(await send('evt_cb_filed', 'chargeback.filed', { orderId: 'ORD_1', orderMerchantExternalId: 'ord_1', paymentId: payment.id, chargeback: { chargebackId: 'CHB_1', status: 'ACTION_REQUIRED', lifeCycle: 'FIRST_CYCLE' } })).toBe(200);
+    expect((await getBalance(db, userId)).available).toBe(0);
+    // The payload's complaint status ("resolved") is not a chargeback win; the provider's chargeback state is.
+    payment.chargebacks = [{ id: 'CHB_1', status: 'won', amount: { amount: '4.99', currency: 'USD' } }];
+    expect(await send('evt_cb_won', 'dispute.updated', { dispute: { disputeId: 'DSP_1', source: 'portal', status: 'resolved', previousStatus: 'waiting_buyer', paymentId: payment.id, orderId: 'ORD_1' } })).toBe(200);
+    expect((await getBalance(db, userId)).available).toBe(5);
+  });
+
   it('rejects signed events on a production host or with a mismatched environment or store', async () => {
     const provider = new WaffoProvider({ merchantId: 'MER_0123456789abcdefghijkl', privateKey: TEST_PRIVATE_KEY, environment: 'test', storeId: 'STO_0123456789abcdefghijkl', enabled: true, products: [product], fetcher: waffoFetcher(null) });
     const event = { id: 'evt_signed', eventType: 'order.completed', mode: 'test', storeId: 'STO_0123456789abcdefghijkl', data: {} };

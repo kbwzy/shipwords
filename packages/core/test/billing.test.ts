@@ -217,6 +217,23 @@ describe('storing payments', () => {
     expect((await getBalance(db, userId)).available).toBe(100);
   });
 
+  it('chargeback and dispute webhook events claw spent credits into debt, then restore them on a win', async () => {
+    const userId = uid();
+    const event = (id: string, type: string) =>
+      webhook({ eventId: id, type, target: { kind: 'payment', ref: 'pi_ev' } });
+    provider.payments.set('pi_ev', packPayment(userId, 'pi_ev'));
+    expect((await handleWebhook(deps, event('evt_grant', 'payment.succeeded'))).status).toBe(200);
+    await spendCredits(db, { userId, amount: 90, idemKey: `job:${userId}` });
+    provider.payments.set('pi_ev', packPayment(userId, 'pi_ev', { dispute: 'open' }));
+    expect((await handleWebhook(deps, event('evt_chargeback_filed', 'chargeback.filed'))).status).toBe(200);
+    expect(await getBalance(db, userId)).toMatchObject({ available: -90, debt: 90 });
+    provider.payments.set('pi_ev', packPayment(userId, 'pi_ev', { dispute: 'won' }));
+    expect((await handleWebhook(deps, event('evt_dispute_updated', 'dispute.updated'))).status).toBe(200);
+    expect(await getBalance(db, userId)).toMatchObject({ available: 10, debt: 0 });
+    const row = await db.query.payments.findFirst({ where: eq(payments.paymentRef, 'pi_ev') });
+    expect(row).toMatchObject({ disputeStatus: 'won', creditsGranted: 100, creditsRevoked: 0 });
+  });
+
   it('replies 200 and logs without granting when our metadata is missing or the product does not exist', async () => {
     const userId = uid();
     provider.payments.set('pi_m', packPayment(userId, 'pi_m', { productId: 'gone' }));
