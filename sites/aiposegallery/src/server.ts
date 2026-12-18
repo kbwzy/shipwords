@@ -6,6 +6,7 @@ import { handlePoseHttp, type PoseHttpEnv } from './site/pose-http.server';
 import { createPoseWorkflowDependencies } from './site/pose-workflow.server';
 import { schedulePoseRecoveries, schedulePoseRefunds } from './site/pose-recovery-scheduler.server';
 import { posePathRedirect } from './site/pose-library';
+import { trailingSlashRedirect } from './site/guides';
 export { PoseWorkflow } from './site/pose-workflow.cloudflare';
 
 // The template's generic jobs/upload API stays closed; pose generation, billing
@@ -25,6 +26,11 @@ export default {
     const retiredPose = posePathRedirect(url.pathname);
     if (retiredPose) url.pathname = retiredPose;
     if (url.href !== request.url) return Response.redirect(url, 308);
+    const slashRedirect = trailingSlashRedirect(url.pathname);
+    if (slashRedirect) {
+      url.pathname = slashRedirect.pathname;
+      return Response.redirect(url, slashRedirect.status);
+    }
     const pathname = url.pathname;
     // Fail closed unless all bindings and a single explicit HTTPS origin are configured.
     // Activation is separate from deployment and requires the full workflow and data lifecycle.

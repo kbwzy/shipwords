@@ -1,0 +1,55 @@
+/* Guides: long-form editorial pages on the dark stage (DESIGN.md), reusing the site header, footer and tokens. */
+
+.guide,
+.guides-index { max-width: 980px; margin: 0 auto; padding: 24px clamp(20px, 5vw, 76px) 96px; color: var(--cream); }
+.guide-breadcrumb { color: var(--muted-cream); font-size: 12px; }
+.guide-breadcrumb ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 22px; padding: 0; list-style: none; }
+.guide-breadcrumb li + li::before { content: '/'; margin-right: 6px; opacity: .5; }
+.guide-breadcrumb a { color: var(--cream-soft); text-decoration: none; }
+.guide-breadcrumb a:hover { color: var(--amber); }
+.guide-breadcrumb [aria-current='page'] { color: var(--amber); }
+
+.guide h1 { margin: 18px 0 12px; font: 400 clamp(34px, 5vw, 56px) / 1.08 var(--serif); letter-spacing: -.035em; color: var(--cream); }
+.guide h2 { margin: 46px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); font: 400 clamp(24px, 3vw, 34px) / 1.2 var(--serif); letter-spacing: -.025em; color: var(--cream); }
+.guide h3 { margin: 28px 0 6px; font: 400 20px / 1.3 var(--serif); letter-spacing: -.01em; color: var(--cream); }
+.guide-updated { margin: 0 0 28px; color: var(--muted-cream); font-family: var(--mono); font-size: 12px; letter-spacing: .04em; }
+.guide p { max-width: 76ch; margin: 0 0 18px; color: var(--cream-soft); line-height: 1.75; }
+.guide .guide-lead { max-width: 78ch; color: var(--cream); font-size: 18px; line-height: 1.65; }
+.guide .guide-lead strong { color: var(--cream); font-weight: 600; }
+.guide .guide-disclosure { max-width: 76ch; margin: 18px 0 0; padding: 12px 16px; border-left: 2px solid var(--amber); background: var(--stage-panel); color: var(--muted-cream); font-size: 14px; line-height: 1.65; }
+.guide a { color: var(--amber); text-underline-offset: 3px; }
+.guide a:hover { color: #f0ad5e; }
+.guide ul, .guide ol { max-width: 76ch; margin: 0 0 20px; padding-left: 22px; color: var(--cream-soft); }
+.guide li { margin-bottom: 10px; line-height: 1.7; }
+.guide li::marker { color: var(--amber); }
+
+/* The comparison table keeps its six columns readable and scrolls sideways inside its own box on small screens. */
+.guide-table-wrap { margin: 20px 0 28px; overflow-x: auto; border: 1px solid var(--line); background: var(--stage-panel); -webkit-overflow-scrolling: touch; }
+.guide-table-wrap:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.guide-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.guide-table th, .guide-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide-table thead th { background: var(--stage-raised); color: var(--cream); font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.guide-table tbody td { color: var(--cream-soft); }
+.guide-table tbody tr:last-child td { border-bottom: 0; }
+.guide-table td:first-child { width: 2.5rem; color: var(--muted-cream); font-family: var(--mono); }
+.guide-table td:nth-child(2) { color: var(--cream); font-weight: 600; }
+.guide-table td:nth-child(2) a { color: var(--cream); }
+.guide-table td:nth-child(2) a:hover { color: var(--amber); }
+
+.guides-index h1 { margin: 18px 0 14px; font: 400 clamp(34px, 5vw, 56px) / 1.08 var(--serif); letter-spacing: -.035em; color: var(--cream); }
+.guides-index > p { max-width: 70ch; margin: 0 0 18px; color: var(--cream-soft); font-size: 17px; line-height: 1.7; }
+.guides-list { display: grid; gap: 18px; margin: 32px 0 0; padding: 0; list-style: none; }
+.guides-list li { padding: 22px 24px; border: 1px solid var(--line); background: var(--stage-panel); box-shadow: var(--shadow-panel); }
+.guides-list h2 { margin: 0 0 8px; font: 400 clamp(22px, 2.6vw, 30px) / 1.25 var(--serif); letter-spacing: -.02em; }
+.guides-list h2 a { color: var(--cream); text-decoration: none; }
+.guides-list h2 a:hover { color: var(--amber); text-decoration: underline; text-underline-offset: 4px; }
+.guides-list p { max-width: 74ch; margin: 0 0 12px; color: var(--cream-soft); line-height: 1.65; }
+.guides-list .guides-more { color: var(--amber); font-size: 13px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--amber); }
+.guides-list .guides-more:hover { color: #f0ad5e; }
+
+@media (max-width: 640px) {
+  .guide, .guides-index { padding-left: 18px; padding-right: 18px; }
+  .guide h2 { margin-top: 36px; }
+  .guide .guide-lead { font-size: 17px; }
+  .guides-list li { padding: 18px; }
+}
