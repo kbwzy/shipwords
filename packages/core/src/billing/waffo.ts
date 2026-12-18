@@ -1,6 +1,14 @@
 import { WaffoPancake, verifyWebhook, type WebhookEvent, type WebhookEventData } from '@waffo/pancake-ts';
 import type { Product } from '../site';
-import type { CheckoutFact, CheckoutRequest, PaymentFact, PaymentProvider, SubscriptionFact, WebhookTrigger } from './provider';
+import type {
+  CheckoutFact,
+  CheckoutRequest,
+  PaymentFact,
+  PaymentProvider,
+  SubscriptionFact,
+  WebhookTarget,
+  WebhookTrigger,
+} from './provider';
 import { WebhookSignatureError } from './provider';
 
 export interface WaffoOptions {
@@ -158,6 +166,38 @@ const ORDER_FIELDS = `
   }
 `;
 
+const DISPUTE_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'chargeback.filed',
+  'chargeback.updated',
+  'dispute.created',
+  'dispute.updated',
+]);
+
+/**
+ * The SDK's WebhookEventData predates chargeback/dispute events. Per the Waffo webhook docs,
+ * chargeback.filed and chargeback.updated repeat the disputed order's orderId /
+ * orderMerchantExternalId / paymentId and add a `chargeback` block, while dispute.created and
+ * dispute.updated carry only data.dispute (with paymentId and the internal orderId, never
+ * orderMerchantExternalId).
+ */
+interface WaffoDisputeEventData {
+  orderMerchantExternalId?: string | null;
+  orderId?: string | null;
+  paymentId?: string | null;
+  dispute?: { paymentId?: string | null; orderId?: string | null } | null;
+}
+
+/** Chargebacks and complaints converge on our order when known, else on the payment itself. */
+function disputeTarget(data: WaffoDisputeEventData): WebhookTarget | null {
+  if (data.orderMerchantExternalId) return { kind: 'checkout', ref: data.orderMerchantExternalId };
+  const paymentId = data.paymentId ?? data.dispute?.paymentId;
+  if (paymentId) return { kind: 'payment', ref: paymentId };
+  // Fall back to the provider's internal order id; fetchCheckout resolves it by id.
+  const orderId = data.orderId ?? data.dispute?.orderId;
+  if (orderId) return { kind: 'checkout', ref: orderId };
+  return null;
+}
+
 export class WaffoProvider implements PaymentProvider {
   readonly name = 'waffo';
   readonly enabled: boolean;
@@ -230,6 +270,19 @@ export class WaffoProvider implements PaymentProvider {
         target: { kind: 'checkout', ref: data.orderMerchantExternalId ?? data.orderId },
       };
     }
+    // Chargebacks and disputes can claw back or restore granted credits. The
+    // webhook only triggers a fetch of the payment's current chargeback state;
+    // reconcile never trusts the payload's status strings.
+    if (DISPUTE_EVENT_TYPES.has(event.eventType)) {
+      return {
+        eventId: event.id,
+        type: event.eventType,
+        target: disputeTarget(data as WebhookEventData & WaffoDisputeEventData),
+      };
+    }
+    // dispute.message_received is a new chat message on an existing complaint;
+    // it does not change the complaint or payment state, so it needs no
+    // provider fetch or credit adjustment.
     return { eventId: event.id, type: event.eventType, target: null };
   }
 
