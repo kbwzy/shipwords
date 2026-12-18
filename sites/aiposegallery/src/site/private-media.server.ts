@@ -34,15 +34,16 @@ export async function putPrivateImage(bucket: R2Bucket, ownerId: string, kind: M
 }
 
 /** Missing and other users' media produce the same response. Never cache personal images. */
-export async function getPrivateImage(bucket: R2Bucket, ownerId: string, key: string, downloadFilename?: string): Promise<Response> {
+export async function getPrivateImage(bucket: R2Bucket, ownerId: string, key: string, asAttachment?: boolean): Promise<Response> {
   if (!ownerId || !MEDIA_KEY.test(key)) return notFound();
   const object = await bucket.get(key);
   if (!object || object.customMetadata?.ownerId !== ownerId || !['input', 'result'].includes(object.customMetadata?.kind ?? '')) return notFound();
   const type = object.httpMetadata?.contentType;
   if (!type || !['image/png', 'image/jpeg', 'image/webp'].includes(type)) return notFound();
-  // A download filename opts the same verified object into an attachment response; the
-  // value comes only from trusted server code, never from a client-controlled path.
-  const safeName = typeof downloadFilename === 'string' && /^pose-result\.(png|jpg|webp)$/.test(downloadFilename) ? downloadFilename : null;
+  // Attachment mode opts the same verified object into a download response. The filename
+  // comes only from the stored object's verified content type — result keys are
+  // extensionless (`pose-media/<uuid>`), so the client-controlled path is never trusted.
+  const safeName = asAttachment ? `pose-result.${type === 'image/jpeg' ? 'jpg' : type === 'image/webp' ? 'webp' : 'png'}` : null;
   return new Response(object.body, { headers: {
     'Content-Type': type,
     'Cache-Control': 'private, no-store',

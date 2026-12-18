@@ -87,9 +87,9 @@ export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Re
     // A result URL with ?download=1 serves an attachment so mobile browsers save the
     // file instead of opening or blocking an inline image; ownership checks are unchanged.
     const download=new URL(request.url).searchParams.get('download')==='1';
-    return download
-      ? getPrivateImage(env.bucket,job.owner_id,job.output_key,`pose-result.${String(job.output_key).endsWith('.jpg')?'jpg':String(job.output_key).endsWith('.webp')?'webp':'png'}`)
-      : getPrivateImage(env.bucket,job.owner_id,job.output_key);
+    // The filename extension is derived inside getPrivateImage from the stored object's
+    // verified content type; result keys are extensionless pose-media/<uuid> values.
+    return getPrivateImage(env.bucket,job.owner_id,job.output_key,download);
   }
   const status=await visibleStatus(env,job);
   return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});

@@ -279,6 +279,22 @@ it('serves the verified result as an attachment only with the download parameter
   expect(attachment.headers.get('cache-control')).toBe('private, no-store');
   expect(attachment.headers.get('x-content-type-options')).toBe('nosniff');
   expect(Array.from(new Uint8Array(await attachment.arrayBuffer()))).toEqual(Array.from(png));
+  // Result keys are extensionless pose-media/<uuid> values: the download filename must
+  // follow the stored object's verified content type, not the key.
+  const second=await handlePoseHttp(new Request(`${origin}/api/pose/jobs`,{method:'POST',headers:{origin,cookie,'idempotency-key':`request_${crypto.randomUUID()}`,'cf-connecting-ip':'203.0.202.31'},body:form}),deps);
+  expect(second.status).toBe(202);
+  const {id:webpId}=await second.json() as {id:string};
+  const webp=Uint8Array.from(atob('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='),c=>c.charCodeAt(0));
+  const webpOutput=await putPrivateImage(deps.bucket,owner!,'result',webp,'image/webp');
+  expect(webpOutput).toMatch(/^pose-media\/[0-9a-f-]{36}$/);
+  await deps.db.prepare("UPDATE pose_requests SET status='succeeded', output_key=? WHERE id=?").bind(webpOutput,webpId).run();
+  const webpInline=await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${webpId}/result`,{headers:{cookie}}),deps);
+  expect(webpInline.headers.get('content-disposition')).toBe('inline');
+  expect(webpInline.headers.get('content-type')).toBe('image/webp');
+  const webpAttachment=await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${webpId}/result?download=1`,{headers:{cookie}}),deps);
+  expect(webpAttachment.headers.get('content-disposition')).toBe('attachment; filename="pose-result.webp"');
+  expect(webpAttachment.headers.get('cache-control')).toBe('private, no-store');
+  expect(Array.from(new Uint8Array(await webpAttachment.arrayBuffer()))).toEqual(Array.from(webp));
   // Another session's cookie cannot download it either way.
   const other=await handlePoseHttp(new Request(`${origin}/api/pose/session`,{method:'POST',headers:{origin,'cf-connecting-ip':'203.0.203.31'}}),deps);
   const otherCookie=other.headers.get('set-cookie')!.split(';')[0]!;

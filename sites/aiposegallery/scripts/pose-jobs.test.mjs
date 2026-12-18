@@ -139,6 +139,36 @@ test('insufficient credits falls back to the guest trial when quota remains', as
   db.sqlite.close();
 });
 
+test('trial fallback input failure discards the fresh trial so a retry keeps its full quota', async () => {
+  const { db, bucket, workflow, ledger, deps, cookie } = await setup();
+  ledger.outcome = 'insufficient';
+  // Fail only the second store: the paid attempt must store, reach the ledger, fall
+  // back to the trial after an insufficient outcome, and then hit the R2 failure.
+  const store = bucket.put.bind(bucket);
+  let puts = 0;
+  bucket.put = async (...args) => {
+    puts += 1;
+    if (puts === 2) throw new Error('R2 unavailable');
+    return store(...args);
+  };
+  // Paid store fails (discarded), the trial fallback admits, and its store also fails:
+  // the fresh trial admission must be discarded too, leaving no rows or objects behind.
+  const response = await createPoseJob(await poseRequest('request-00000008', cookie), deps);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).status, 'input_storage_failed');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM pose_requests').get().count, 0);
+  assert.equal(bucket.objects.size, 0);
+  assert.equal(workflow.created.length, 0);
+  assert.equal(ledger.spends.length, 1);
+  assert.equal(ledger.refunds.length, 0);
+  // With storage healed, the same key retries into a trial with the full allowance.
+  bucket.put = store;
+  const retry = await createPoseJob(await poseRequest('request-00000008', cookie), deps);
+  assert.equal(retry.status, 202);
+  assert.equal((await retry.json()).remaining, 2);
+  db.sqlite.close();
+});
+
 test('insufficient credits returns 402 once the guest trial quota is exhausted', async () => {
   const { db, bucket, workflow, ledger, deps, cookie } = await setup();
   ledger.outcome = 'insufficient';

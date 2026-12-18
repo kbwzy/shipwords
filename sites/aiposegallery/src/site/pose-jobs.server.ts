@@ -105,7 +105,13 @@ export async function createPoseJob(request:Request,deps:Dependencies):Promise<R
               const trial=await admitTrialPoseRequest(deps.db,{ownerId:guestOwnerId,requestKey,inputDigest,nowMs,ipHash});
               if(trial.kind==='accepted'&&trial.status==='accepted') {
                 try {await storePoseTaskInput(deps.bucket,trial.id,guestOwnerId,input);}
-                catch {return json({error:'Could not save the request input. Please try again.',status:'input_storage_failed'},503);}
+                catch {
+                  // Mirror the main path: a transient R2 failure must not burn a daily
+                  // trial slot, so drop the fresh trial admission and any partial input.
+                  const removed=await discardUnchargedAdmission(deps.db,trial.id);
+                  if(removed.meta.changes) await discardPoseTaskInput(deps.bucket,trial.id);
+                  return json({error:'Could not save the request input. Please try again.',status:'input_storage_failed'},503);
+                }
                 return sendToWorkflow(trial.id,'trial');
               }
               if(trial.kind==='existing')return json({id:trial.id,status:trial.status},202);

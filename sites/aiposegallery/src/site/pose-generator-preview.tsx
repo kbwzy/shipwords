@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type Ref } from 'react';
 import { trackPoseEvent, trackPoseResultOnce } from '../lib/pose-analytics';
 import { poseCropStyle, poseImageStyle, type PoseCrop } from './pose-sheet';
 import { filterGeneratorPoses } from './pose-generator-search';
@@ -142,8 +142,10 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   const [offerReason, setOfferReason] = useState<'owner_limit' | 'ip_limit' | 'site_limit' | null>(null);
   /** Server-computed guest trial allowance; null until the server reports it and after a paid request. */
   const [trialQuota, setTrialQuota] = useState<{ remaining: number; limit: number } | null>(null);
-  /** The server reported remaining = 0 on a fresh accepted trial: show the Starter card beside the result. */
-  const [resultOffer, setResultOffer] = useState(false);
+  /** The id of the job whose fresh accepted trial returned remaining = 0. The Starter card
+   *  shows beside that job's result once it reaches a terminal status — not while queued,
+   *  so it neither vanishes mid-generation nor flashes before the result exists. */
+  const [trialExhaustedForJob, setTrialExhaustedForJob] = useState<string | null>(null);
   const offerShownReported = useRef(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadFallback, setDownloadFallback] = useState(false);
@@ -161,7 +163,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   const activeRequests = useRef(new Set<AbortController>());
   const mounted = useRef(true);
   const libraryDialog = useRef<HTMLDialogElement>(null);
-  const api = createPoseApi(apiMode);
+  const api = useMemo(() => createPoseApi(apiMode), [apiMode]);
   const ready = apiMode === 'remote' || localReady;
 
   // Bound both the fetch and body read; a late response must not mutate a newer task.
@@ -257,11 +259,29 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
       trackPoseResultOnce(apiMode, job.id);
     }
   }, [hasResult, job]);
+  // The exhausted-trial card is tied to the exact job whose acceptance reported
+  // remaining = 0 and only appears once that job reaches a terminal status.
+  const trialExhausted = !!job && apiMode === 'remote' && trialExhaustedForJob !== null && trialExhaustedForJob === job.id && !isPoseJobPending(job.status);
+  // Report the offer when the card actually becomes visible, not when the third
+  // request is accepted; this keeps one exhausted transition to exactly one event.
   useEffect(() => {
-    // A result and an exhausted trial are both terminal for this task; an offer set for
-    // an older task must not linger once a new request starts.
-    if (job && isPoseJobPending(job.status)) setResultOffer(false);
-  }, [job]);
+    if (trialExhausted && !offerShownReported.current) { offerShownReported.current = true; trackPoseEvent('pose_credit_offer_shown'); }
+  }, [trialExhausted]);
+  useEffect(() => {
+    // Returning visitors should see their remaining trial count before the first
+    // submission. A missing session (401), a failed lookup, or an aborted request
+    // must stay invisible: quota is an enhancement, never a blocker for the workspace.
+    if (apiMode !== 'remote') return;
+    const controller = new AbortController();
+    activeRequests.current.add(controller);
+    void api.quota(controller.signal).then(async (response) => {
+      if (!response?.ok || !mounted.current || controller.signal.aborted) return;
+      const body = await response.json() as { remaining?: number; dailyOwnerLimit?: number };
+      if (!mounted.current || controller.signal.aborted || typeof body.remaining !== 'number') return;
+      setTrialQuota({ remaining: body.remaining, limit: typeof body.dailyOwnerLimit === 'number' && body.dailyOwnerLimit >= 1 ? body.dailyOwnerLimit : POSE_TRIAL_LIMIT });
+    }).catch(() => { /* Quota lookup must never interrupt the workspace. */ }).finally(() => { activeRequests.current.delete(controller); });
+    return () => { controller.abort(); activeRequests.current.delete(controller); };
+  }, [api, apiMode]);
   const selectedPose = choice;
   const hasPose = !!selectedPose || !!customPose?.ready;
   const photoPending = exampleLoading || !!photoCandidate || (!!photo && !photoReady);
@@ -525,15 +545,17 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
           throw new Error(data.error || 'Could not start generation.');
         }
         storeLocalTask(apiMode, { id: data.id, key }); setPendingRecovery(false);
-        if (apiMode === 'remote' && !retrying && data.billing === 'credits') { trackPoseEvent('pose_paid_generation_accepted'); setTrialQuota(null); setResultOffer(false); }
-        else if (typeof data.remaining === 'number') {
-          setTrialQuota({ remaining: data.remaining, limit: Math.max(1, POSE_TRIAL_LIMIT) });
-          setResultOffer(data.remaining <= 0);
-          if (data.remaining <= 0) showCreditOffer();
-        } else setResultOffer(false);
+        // Re-arm the offer badge only when the workspace accepts a request; the shown
+        // event itself fires when the card becomes visible (effect above), so a queued
+        // third request cannot report it and a later 429 cannot double-report it.
+        offerShownReported.current = false;
         setCreditOffer(null);
         setOfferReason(null);
-        offerShownReported.current = false;
+        if (apiMode === 'remote' && !retrying && data.billing === 'credits') { trackPoseEvent('pose_paid_generation_accepted'); setTrialQuota(null); setTrialExhaustedForJob(null); }
+        else if (typeof data.remaining === 'number') {
+          setTrialQuota({ remaining: data.remaining, limit: Math.max(1, POSE_TRIAL_LIMIT) });
+          setTrialExhaustedForJob(data.remaining <= 0 ? data.id : null);
+        } else setTrialExhaustedForJob(null);
         setJob({ id: data.id, status: data.status === 'input_required' || data.status === 'needs_attention' ? data.status : 'queued' });
       } catch (error) {
         if (!retrying && mounted.current && stage === 'prepare') trackPoseEvent('pose_prepare_failed');
@@ -705,7 +727,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
         {mode === 'video' && videoSource === 'image' && <p className="pg-preview__privacy">JPEG, PNG or WebP, up to 10 MB. Your file stays in this browser and is not uploaded. Use an image you have permission to use.</p>}
         {mode === 'video' && videoSource === 'image' && error && <p className="pg-preview__error" role="alert">{error}</p>}
         </>}
-        <div className="pg-preview__result" aria-live="polite"><strong>{inputRequired ? 'Input needed' : job?.status === 'needs_attention' ? 'Task needs attention' : job?.status === 'unknown' ? 'Checking your request…' : job && isPoseJobPending(job.status) ? 'Generating your image…' : hasResult ? 'Your image is ready' : job?.status === 'succeeded' ? 'Result unavailable' : job?.status === 'failed' ? 'Generation failed' : 'Your result'}</strong><p>{inputRequired ? 'Resend the original input to continue this task.' : job?.status === 'needs_attention' ? 'Check the status again later or contact support with this task ID. Do not start a duplicate request while the outcome is uncertain.' : job?.status === 'unknown' ? 'The task status is uncertain. We will keep checking the same request.' : job?.status === 'failed' ? job.error || 'Please try again later.' : hasResult ? 'Download your image or try another pose.' : job?.status === 'succeeded' ? 'The result could not be displayed. Please check again later.' : ready && mode === 'image' ? 'Your generated image will appear here.' : 'Generated images and videos will appear here once generation is available.'}</p>{job?.status === 'failed' && <><p>Change your prompt, pose, or photo to unlock generation. Starting another generation is a separate request; for signed-in users it uses 1 credit.</p><p>Task ID: {job.id}</p></>}{(inputRequired || job?.status === 'needs_attention') && job && <p>Task ID: {job.id}</p>}{hasResult && job?.resultUrl && <button type="button" className="pg-preview__download" onClick={() => void downloadResult(job.resultUrl!)}>Download image ↓</button>}{job?.status === 'succeeded' && !hasResult && <button type="button" className="pg-preview__download" onClick={() => setJob({ id: job.id, status: 'queued' })}>Check result again</button>}{job?.status === 'needs_attention' && <button type="button" className="pg-preview__download" onClick={() => setJob({ id: job.id, status: 'queued' })}>Check status again</button>}{job && downloadError === job.id && <p className="pg-preview__error" role="alert">Could not download the result. Check your connection or session and try again.</p>}{job && downloadError === job.id && downloadFallback && job.resultUrl && <button type="button" className="pg-preview__download" onClick={() => { const fallbackUrl = job.resultUrl; if (fallbackUrl) window.open(`${fallbackUrl}${fallbackUrl.includes('?') ? '&' : '?'}download=1`, '_blank', 'noopener'); }}>Open the download link in a new tab ↑</button>}{resultOffer && starter?.kind === 'credits' && <div className="pg-preview__offer"><strong>You’ve used your 3 free generations today</strong><p>{`The next image needs a credit. Continue now with the Starter pack: ${starter.credits} credits for ${formatPrice(starter)} (${formatUnitPrice(starter)}, never expire, no subscription). Free generations reset at 00:00 UTC.`}</p><button type="button" className="pg-preview__download" onClick={() => { trackPoseEvent('pose_credit_offer_clicked'); openPricing('pose_continuation', { poseId: choice?.id }); }}>{`Get ${starter.credits} generations for ${formatPrice(starter)}`}</button></div>}</div>
+        <div className="pg-preview__result" aria-live="polite"><strong>{inputRequired ? 'Input needed' : job?.status === 'needs_attention' ? 'Task needs attention' : job?.status === 'unknown' ? 'Checking your request…' : job && isPoseJobPending(job.status) ? 'Generating your image…' : hasResult ? 'Your image is ready' : job?.status === 'succeeded' ? 'Result unavailable' : job?.status === 'failed' ? 'Generation failed' : 'Your result'}</strong><p>{inputRequired ? 'Resend the original input to continue this task.' : job?.status === 'needs_attention' ? 'Check the status again later or contact support with this task ID. Do not start a duplicate request while the outcome is uncertain.' : job?.status === 'unknown' ? 'The task status is uncertain. We will keep checking the same request.' : job?.status === 'failed' ? job.error || 'Please try again later.' : hasResult ? 'Download your image or try another pose.' : job?.status === 'succeeded' ? 'The result could not be displayed. Please check again later.' : ready && mode === 'image' ? 'Your generated image will appear here.' : 'Generated images and videos will appear here once generation is available.'}</p>{job?.status === 'failed' && <><p>Change your prompt, pose, or photo to unlock generation. Starting another generation is a separate request; for signed-in users it uses 1 credit.</p><p>Task ID: {job.id}</p></>}{(inputRequired || job?.status === 'needs_attention') && job && <p>Task ID: {job.id}</p>}{hasResult && job?.resultUrl && <button type="button" className="pg-preview__download" onClick={() => void downloadResult(job.resultUrl!)}>Download image ↓</button>}{job?.status === 'succeeded' && !hasResult && <button type="button" className="pg-preview__download" onClick={() => setJob({ id: job.id, status: 'queued' })}>Check result again</button>}{job?.status === 'needs_attention' && <button type="button" className="pg-preview__download" onClick={() => setJob({ id: job.id, status: 'queued' })}>Check status again</button>}{job && downloadError === job.id && <p className="pg-preview__error" role="alert">Could not download the result. Check your connection or session and try again.</p>}{job && downloadError === job.id && downloadFallback && job.resultUrl && <button type="button" className="pg-preview__download" onClick={() => { const fallbackUrl = job.resultUrl; if (fallbackUrl) window.open(`${fallbackUrl}${fallbackUrl.includes('?') ? '&' : '?'}download=1`, '_blank', 'noopener'); }}>Open the download link in a new tab ↑</button>}{trialExhausted && !creditOffer && starter?.kind === 'credits' && <div className="pg-preview__offer"><strong>You’ve used your 3 free generations today</strong><p>{`The next image needs a credit. Continue now with the Starter pack: ${starter.credits} credits for ${formatPrice(starter)} (${formatUnitPrice(starter)}, never expire, no subscription). Free generations reset at 00:00 UTC.`}</p><button type="button" className="pg-preview__download" onClick={() => { trackPoseEvent('pose_credit_offer_clicked'); openPricing('pose_continuation', { poseId: choice?.id }); }}>{`Get ${starter.credits} generations for ${formatPrice(starter)}`}</button></div>}</div>
         {hasResult && <button type="button" className="pg-preview__library-button" onClick={() => {
           trackPoseEvent('pose_continue_clicked');
           setLibraryOpen(true);

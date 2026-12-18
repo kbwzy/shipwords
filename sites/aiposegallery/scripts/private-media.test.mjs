@@ -33,6 +33,30 @@ test('only the owner can read or delete an image and responses are not cacheable
   assert.equal((await getPrivateImage(bucket, 'owner-a', key)).status, 404);
 });
 
+test('download responses derive the attachment filename from the verified content type', async () => {
+  const bucket = fakeBucket();
+  const webp = Uint8Array.from(Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64'));
+  const key = await putPrivateImage(bucket, 'owner-a', 'result', webp, 'image/webp');
+  // Result keys are extensionless pose-media/<uuid> values; the filename cannot come from the key.
+  assert.match(key, /^pose-media\/[0-9a-f-]{36}$/);
+  const inline = await getPrivateImage(bucket, 'owner-a', key);
+  assert.equal(inline.headers.get('content-disposition'), 'inline');
+  const webpDownload = await getPrivateImage(bucket, 'owner-a', key, true);
+  assert.equal(webpDownload.headers.get('content-type'), 'image/webp');
+  assert.equal(webpDownload.headers.get('content-disposition'), 'attachment; filename="pose-result.webp"');
+  assert.equal(webpDownload.headers.get('cache-control'), 'private, no-store');
+  assert.equal(webpDownload.headers.get('x-content-type-options'), 'nosniff');
+  // A jpeg object under the same extensionless scheme downloads as .jpg.
+  bucket.objects.set('pose-media/00000000-89ab-4cde-8fab-000000000000', {
+    bytes: new Uint8Array([255, 216, 255, 224]),
+    httpMetadata: { contentType: 'image/jpeg' },
+    customMetadata: { ownerId: 'owner-a', kind: 'result' },
+  });
+  const jpegDownload = await getPrivateImage(bucket, 'owner-a', 'pose-media/00000000-89ab-4cde-8fab-000000000000', true);
+  assert.equal(jpegDownload.headers.get('content-disposition'), 'attachment; filename="pose-result.jpg"');
+  assert.equal(jpegDownload.headers.get('content-type'), 'image/jpeg');
+});
+
 test('rejects unrecognized, oversized and incorrectly declared images and invalid keys', async () => {
   const bucket = fakeBucket();
   await assert.rejects(putPrivateImage(bucket, '', 'input', new Uint8Array([1]), 'image/png'));
