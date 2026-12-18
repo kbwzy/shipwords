@@ -21,10 +21,19 @@ function parseClientId(value: string): string | null {
 }
 
 function parseSessionId(value: string): string | null {
-  if (!value.startsWith('GS1.')) return null;
+  // GS1: GS1.<level>.<sessionStartSeconds>.<sessionNumber>...
+  // GS2: GS2.<level>.s<sessionStartSeconds>$o<sessionNumber>$... (current GA4 format)
   const parts = value.split('.');
-  const candidate = parts[2];
-  return candidate && /^\d{9,}$/.test(candidate) ? candidate : null;
+  if (parts[0] === 'GS1') {
+    const candidate = parts[2];
+    return candidate && /^\d{9,}$/.test(candidate) ? candidate : null;
+  }
+  if (parts[0] === 'GS2') {
+    const firstField = parts[2]?.split('$')[0] ?? '';
+    const candidate = firstField.startsWith('s') ? firstField.slice(1) : '';
+    return /^\d{9,}$/.test(candidate) ? candidate : null;
+  }
+  return null;
 }
 
 /** Extracts GA4 client_id and session_id from a Cookie header without throwing. */
