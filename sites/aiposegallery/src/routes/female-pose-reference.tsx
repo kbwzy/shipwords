@@ -4,7 +4,8 @@ import { FEMALE_POSE_GROUPS, FEMALE_POSE_REFERENCES } from '~/site/female-pose-r
 import { FEMALE_ACTION_ORIGINALS } from '~/site/action-originals';
 import { ROUTE_FEMALE_POSES } from '~/site/pose-route-metadata';
 import { PoseFigure, POSE_TWO_COLUMN_SIZES } from '~/site/pose-figure';
-import { trackPoseEvent } from '~/lib/pose-analytics';
+import { PoseGeneratorTeaser } from '~/site/pose-generator-teaser';
+import { trackPoseEvent, trackPoseGeneratorPlacement } from '~/lib/pose-analytics';
 import site from '../../site.config';
 import './female-pose-reference.css';
 
@@ -109,6 +110,11 @@ function FemalePoseReferencePage() {
             Download the {FEMALE_POSE_REFERENCES.length} main images (ZIP)
           </a>
         </div>
+        <p className="female-reference__generator-entry">
+          <Link to="/pose-generator" search={{ pose: 'neutral-stance' }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_female_ref')}>
+            Use any pose on your own photo — 3 free tries, no sign-up →
+          </Link>
+        </p>
         <p>
           Browse {FEMALE_POSE_REFERENCES.length} free female pose reference images for figure drawing and
           character art. Whether you need a woman pose reference for character sheets or a female pose reference
@@ -123,6 +129,8 @@ function FemalePoseReferencePage() {
           the person and pose can differ, so they are not guaranteed views of the same figure.
         </p>
       </header>
+
+      <PoseGeneratorTeaser cta="Try the generator with a female pose" />
 
       <nav className="female-reference__categories" aria-label="Browse female pose references by category">
         <span className="female-reference__categories-label">Browse by pose</span>
@@ -148,15 +156,27 @@ function FemalePoseReferencePage() {
           <p className="female-reference__category-note">{DRAWING_NOTES[group.category]}</p>
           <div className="female-reference__grid">
             {group.poses.map((pose) => (
-              <Link key={pose.id} to="/poses/$slug" params={{ slug: pose.slug }} className="lib-tile">
-                <span className="lib-tile-image">
-                  <PoseFigure pose={pose} sizes={POSE_TWO_COLUMN_SIZES} thumbnail />
-                </span>
-                <span className="lib-tile-caption">
-                  <strong>{pose.name}</strong>
-                  <small>{pose.summary}</small>
-                </span>
-              </Link>
+              <div className="lib-card-wrap" key={pose.id}>
+                <Link to="/poses/$slug" params={{ slug: pose.slug }} className="lib-tile">
+                  <span className="lib-tile-image">
+                    <PoseFigure pose={pose} sizes={POSE_TWO_COLUMN_SIZES} thumbnail />
+                  </span>
+                  <span className="lib-tile-caption">
+                    <strong>{pose.name}</strong>
+                    <small>{pose.summary}</small>
+                  </span>
+                </Link>
+                <Link
+                  className="lib-card-generator"
+                  to="/pose-generator"
+                  search={{ pose: pose.id }}
+                  hash="create"
+                  aria-label={`Use ${pose.name} in the AI pose generator`}
+                  onClick={() => trackPoseGeneratorPlacement('from_female_ref')}
+                >
+                  Use in AI generator →
+                </Link>
+              </div>
             ))}
           </div>
           {group.category === 'Action' && <div>
@@ -203,7 +223,7 @@ function FemalePoseReferencePage() {
             permission to use.
           </p>
         </div>
-        <Link className="button button-dark" to="/pose-generator">
+        <Link className="button button-dark" to="/pose-generator" onClick={() => trackPoseGeneratorPlacement('from_female_ref')}>
           Open the AI pose generator
         </Link>
       </section>

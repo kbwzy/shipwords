@@ -115,6 +115,16 @@
   gap: 24px 18px;
   padding-top: 12px;
 }
+.female-reference__generator-entry {
+  max-width: none;
+  margin: -8px 0 22px;
+  font-size: 14px;
+}
+.female-reference__generator-entry a {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .female-reference .lib-tile-image {
   aspect-ratio: 3 / 4;
 }

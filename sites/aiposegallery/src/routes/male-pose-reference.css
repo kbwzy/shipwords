@@ -8,6 +8,8 @@
 .male-reference__actions .button { margin: 0; }
 .male-reference__actions .button.button-outline { color: var(--cream); border-color: var(--cream); }
 .male-reference__actions .button.button-outline:hover { color: var(--amber); border-color: var(--amber); background: rgba(232,160,76,.08); }
+.male-reference__generator-entry { margin: 14px 0 0; font-size: 14px; }
+.male-reference__generator-entry a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
 .male-reference__categories { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 18px 0; border-top: 1px solid rgba(242,234,217,.12); }
 .male-reference__categories-label { margin-right: 4px; color: var(--muted-cream); font: 11px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .male-reference__category-link { display: inline-flex; min-height: 40px; align-items: center; gap: 9px; padding: 7px 12px; border: 1px solid rgba(242,234,217,.18); border-radius: 999px; background: transparent; color: var(--cream); font: inherit; cursor: pointer; text-decoration: none; }

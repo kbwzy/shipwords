@@ -84,14 +84,18 @@ describe('category image candidates', () => {
     vi.stubGlobal('window', { gtag });
     await act(() => { renderer = create(createElement(Route.options.component!)); });
     const links = renderer!.root.findAll((node) => node.type === 'a' && String(node.props.href).startsWith('/pose-generator'));
-    expect(links).toHaveLength(5);
+    // 9 detail-page studies + 4 original studies + proof strip + bottom CTA.
+    expect(links).toHaveLength(15);
     expect(gtag).not.toHaveBeenCalled();
     for (const link of links) {
       expect(typeof link.props.onClick).toBe('function');
       await act(() => link.props.onClick({}));
     }
-    expect(gtag).toHaveBeenCalledTimes(5);
-    expect(gtag.mock.calls.every((args) => args.length === 2 && args[0] === 'event' && args[1] === 'pose_generator_from_reference')).toBe(true);
+    // Every click keeps the historical all-references event, and each adds one fixed placement event.
+    expect(gtag).toHaveBeenCalledTimes(30);
+    const events = gtag.mock.calls.map((args) => args[1]);
+    expect(events.filter((name) => name === 'pose_generator_from_reference')).toHaveLength(15);
+    expect(new Set(events.filter((name) => name !== 'pose_generator_from_reference'))).toEqual(new Set(['pose_generator_from_proof_strip', 'pose_generator_from_category']));
   });
 
   it('supports in-page filtering and quick preview with horizontal flip on original studies', async () => {
