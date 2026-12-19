@@ -175,13 +175,13 @@ function AiPoseGeneratorVsPhotoPoseReferenceGuide() {
       <p>The limit: a photo library only has the poses it has. If you need a specific action, a particular camera angle, or the same character in a new pose, searching photos may not give you the shot you need.</p>
 
       <h2>What an AI pose generator is best at</h2>
-      <p>An AI pose generator covers the gap. <Link to="/">AI Pose Gallery</Link> is an AI-generated pose reference library with 93 free references and a <Link to="/pose-generator">pose generator</Link> that works in three ways:</p>
+      <p>An AI pose generator covers the gap. <Link to="/">AI Pose Gallery</Link> is an AI-generated pose reference library with 93 free references and an <Link to="/pose-generator">AI pose generator</Link> that works in three ways:</p>
       <ol>
         <li><strong>Pick a library pose.</strong> Choose one of the 93 references — standing, seated, action, floor, balancing, upper-body and fashion poses, plus male references.</li>
         <li><strong>Upload your own pose image.</strong> Use a pose image you have permission to share.</li>
         <li><strong>Describe the pose in words.</strong> The instructions field takes up to 2,000 characters and can also carry what should stay or change: outfit, room, camera angle.</li>
       </ol>
-      <p>You can add a photo of one fully clothed adult you have permission to depict, and the generator redraws that person in the new pose, carrying over face, build and clothing as far as the model allows. Skip the photo and it invents a new figure from the pose alone. Guests can request up to 3 free images per session per UTC day (shared limits apply; failed requests may count); paid generations use one-time credit packs — Starter $4.99 for 5 credits, Studio $11.99 for 15, Pro $28.99 for 40, with no subscription (<Link to="/pricing">Pricing</Link>). Video is not available yet (<Link to="/pose-generator">pose generator</Link>).</p>
+      <p>You can add a photo of one fully clothed adult you have permission to depict, and the generator redraws that person in the new pose, carrying over face, build and clothing as far as the model allows. Skip the photo and it invents a new figure from the pose alone. Guests can request up to 3 free images per session per UTC day (shared limits apply; failed requests may count); paid generations use one-time credit packs — Starter $4.99 for 5 credits, Studio $11.99 for 15, Pro $28.99 for 40, with no subscription (<Link to="/pricing">Pricing</Link>). Video is not available yet (<Link to="/pose-generator">AI pose generator</Link>).</p>
       <p>General AI image tools can also be steered with a pose skeleton — for example ControlNet's human-pose control for Stable Diffusion (<a href="https://arxiv.org/abs/2302.05543">ControlNet paper</a>) — but that route means running and tuning a diffusion setup yourself. A dedicated pose generator is the shorter path when all you need is the reference.</p>
       <p className="guide-disclosure"><em>Disclosure: AI Pose Gallery is our own site. It is the AI pose generator used as the example here; its limits are listed below.</em></p>
 
@@ -211,7 +211,7 @@ function AiPoseGeneratorVsPhotoPoseReferenceGuide() {
 
       <h2>Three situations: which should you use?</h2>
       <ol>
-        <li><strong>You have a photo of your character and need the same person in another pose.</strong> Use an AI pose generator: upload the photo, pick a library pose or describe the new pose, and the person is redrawn in it. Check hands, joints and face before you use the result.</li>
+        <li><strong>You have a photo of your character and need the same person in another pose.</strong> Use an <Link to="/pose-generator">AI pose generator</Link>: upload the photo, pick a library pose or describe the new pose, and the person is redrawn in it. Check hands, joints and face before you use the result.</li>
         <li><strong>You need a pose from a specific camera angle or in extreme foreshortening.</strong> Use a 3D poser such as PoseMy.Art or JustSketchMe. If a real photo of that angle exists in AdorkaStock or JookpubStock, a photo is still the better reference for anatomy.</li>
         <li><strong>You want to study real anatomy, hands or cloth — or run a timed gesture session.</strong> Use photo pose references: AdorkaStock and JookpubStock for real-life photos; Line of Action, Quickposes, SketchDaily or the <Link to="/gesture-drawing">AI Pose Gallery gesture timer</Link> for timed practice.</li>
       </ol>

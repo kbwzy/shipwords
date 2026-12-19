@@ -236,13 +236,13 @@ function FreePoseReferenceWebsitesGuide() {
 
       <h2>FAQ</h2>
       <h3>Is there a free AI pose generator?</h3>
-      <p>Yes. AI Pose Gallery's pose generator includes a guest trial of up to 3 requests per session per UTC day; after that, one-time credit packs start at $4.99 with no subscription. PoseMy.Art, Posemaniacs and JustSketchMe are 3D posers, not AI image generators.</p>
+      <p>Yes. AI Pose Gallery's <Link to="/pose-generator">pose generator</Link> includes a guest trial of up to 3 requests per session per UTC day; after that, one-time credit packs start at $4.99 with no subscription. PoseMy.Art, Posemaniacs and JustSketchMe are 3D posers, not AI image generators.</p>
       <h3>Are AI-generated pose references okay to use for commercial art?</h3>
       <p>Treat them as visual reference, not as finished artwork. AI Pose Gallery's terms say downloads are creative references and that you should not redistribute the gallery as a competing stock database. What you draw from a reference is your own artwork; check each site's terms for its own conditions.</p>
       <h3>Can I sell art made from a pose reference?</h3>
       <p>It depends on the reference's licence. AdorkaStock releases photos under a Creative Commons licence; JookpubStock allows personal and commercial use except NFTs and AI; AI Pose Gallery says downloads are references and must not be redistributed as a stock database. Read the licence for every reference you use in paid work.</p>
       <h3>What if I cannot find the exact pose I need?</h3>
-      <p>Search the photo libraries with more specific words first (action, angle, pair). If the pose still does not exist, build it with a 3D poser such as PoseMy.Art or JustSketchMe, or describe it — or upload a rough pose image — in the AI Pose Gallery pose generator.</p>
+      <p>Search the photo libraries with more specific words first (action, angle, pair). If the pose still does not exist, build it with a 3D poser such as PoseMy.Art or JustSketchMe, or describe it — or upload a rough pose image — in the <Link to="/pose-generator">AI Pose Gallery pose generator</Link>.</p>
       <h3>How do I practise gesture drawing with a timer?</h3>
       <p>Pick a timed tool — Line of Action, Quickposes, SketchDaily or the AI Pose Gallery gesture timer — and draw for 30 seconds per pose, then 2 minutes, then 5 minutes. The short intervals train you to see the whole action before detail.</p>
       <h3>Do I need an account to use these sites?</h3>

@@ -136,7 +136,7 @@ export function LandingPlans({
         <p>{m.common_pay_fine()} <Link to="/refunds" target="_blank" rel="noopener">{m.common_pay_refund_policy()}</Link></p>
         {!page && (
           <div className="landing-plans__links">
-            <Link to="/pose-generator" hash="create">Try image generation first →</Link>
+            <Link to="/pose-generator" hash="create">Try the AI pose generator first →</Link>
             <Link to="/pricing">View pricing page →</Link>
           </div>
         )}

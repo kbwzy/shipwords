@@ -37,6 +37,11 @@ function GuidesIndexPage() {
           </li>
         ))}
       </ul>
+      <p className="guides-index__tools">
+        Reading about these tools is not the same as trying them: browse the <Link to="/poses">pose library</Link>,
+        or open the <Link to="/pose-generator">free AI pose generator</Link>, which turns a library pose, an uploaded
+        photo or a written description into a new reference image.
+      </p>
     </div>
   );
 }
