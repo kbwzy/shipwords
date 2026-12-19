@@ -3,7 +3,8 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import site from '../../site.config';
 import { MALE_POSE_REFERENCES, maleLibraryPoses, malePoseImage } from '~/site/male-pose-references';
-import { trackPoseEvent } from '~/lib/pose-analytics';
+import { PoseGeneratorTeaser } from '~/site/pose-generator-teaser';
+import { trackPoseEvent, trackPoseGeneratorPlacement } from '~/lib/pose-analytics';
 import './male-pose-reference.css';
 
 const MALE_PAGE_TITLE = 'Male Pose References for Drawing';
@@ -118,7 +119,13 @@ function MalePoseReferencePage() {
         <a className="button button-dark" href="/gesture-drawing?set=male&mode=class#practice">Start a 10-pose class-mode practice</a>
         <a className="button button-outline" href="/male-pose-references.zip" download onClick={() => trackPoseEvent('male_pose_pack_download_started')}>Download all {MALE_POSE_REFERENCES.length} male pose references (ZIP)</a>
       </div>
+      <p className="male-reference__generator-entry">
+        <Link to="/pose-generator" search={{ pose: 'male-arms-crossed' }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_male_ref')}>
+          Use any pose on your own photo — 3 free tries, no sign-up →
+        </Link>
+      </p>
     </header>
+    <PoseGeneratorTeaser cta="Try the generator with a male pose" />
     <div className="male-reference__categories" role="group" aria-label="Filter male pose references by category">
       <span className="male-reference__categories-label">Filter by pose</span>
       <button type="button" className={`male-reference__category-link${activeGroup === 'all' ? ' male-reference__category-link--active' : ''}`} aria-pressed={activeGroup === 'all'} onClick={() => setActiveGroup('all')}>All poses<span>{MALE_POSE_REFERENCES.length}</span></button>
@@ -129,7 +136,7 @@ function MalePoseReferencePage() {
       <div className="male-reference__grid">
         {group.poses.map((pose) => <figure className="male-reference__card" id={pose.id} key={pose.id}>
           <div className="male-reference__image"><img src={malePoseImage(pose.id)} srcSet={`${MALE_IMAGE_BY_ID.get(pose.id)!.thumbnailSource} 480w, ${malePoseImage(pose.id)} ${MALE_IMAGE_BY_ID.get(pose.id)!.sourceWidth}w`} sizes="(max-width: 600px) 50vw, (max-width: 1100px) 33vw, 300px" width={MALE_IMAGE_BY_ID.get(pose.id)!.sourceWidth} height={MALE_IMAGE_BY_ID.get(pose.id)!.sourceHeight} alt={pose.alt} loading="lazy" decoding="async" /></div>
-          <figcaption><h3>{pose.name}</h3><p><strong>Drawing cue:</strong> {STUDY_CUES[pose.id]}</p><a href={malePoseImage(pose.id)} download={`${pose.id}.webp`}>Download image</a><Link to="/gesture-drawing" search={{ set: 'selected', pose: `male-${pose.id}` }} hash="practice">Practise this pose with a timer</Link><Link to="/pose-generator" search={{ pose: `male-${pose.id}` }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this pose in the generator</Link></figcaption>
+          <figcaption><h3>{pose.name}</h3><p><strong>Drawing cue:</strong> {STUDY_CUES[pose.id]}</p><a href={malePoseImage(pose.id)} download={`${pose.id}.webp`}>Download image</a><Link to="/gesture-drawing" search={{ set: 'selected', pose: `male-${pose.id}` }} hash="practice">Practise this pose with a timer</Link><Link to="/pose-generator" search={{ pose: `male-${pose.id}` }} hash="create" aria-label={`Use ${pose.name} in the AI pose generator`} onClick={() => trackPoseGeneratorPlacement('from_male_ref')}>Use this pose in the generator</Link></figcaption>
         </figure>)}
       </div>
     </section>)}
@@ -144,6 +151,15 @@ function MalePoseReferencePage() {
         <summary>{item.question}</summary>
         <p>{item.answer}</p>
       </details>)}
+    </section>
+    <section className="lib-category-cta">
+      <div>
+        <h2>Need a male pose made for your own image?</h2>
+        <p>Choose one of these references in the AI pose generator, with or without a photo you have permission to use. 3 free tries, no sign-up.</p>
+      </div>
+      <Link className="button button-dark" to="/pose-generator" onClick={() => trackPoseGeneratorPlacement('from_male_ref')}>
+        Open the AI pose generator
+      </Link>
     </section>
   </article>;
 }

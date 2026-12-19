@@ -1,0 +1,76 @@
+/* Shared generator proof strip: cream paper panel on the studio stage (DESIGN.md), hairline
+   frame, amber reserved for the single CTA. No gradients, no popups. */
+.gen-teaser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px 28px;
+  margin: 26px 0;
+  padding: 20px clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  background: var(--stage-panel);
+  box-shadow: var(--shadow-panel);
+}
+.gen-teaser__proof {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.gen-teaser__frame {
+  margin: 0;
+  width: clamp(64px, 8vw, 96px);
+}
+.gen-teaser__frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.gen-teaser__frame figcaption {
+  margin-top: 6px;
+  color: var(--muted-cream);
+  font: 10px / 1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.gen-teaser__arrow {
+  color: var(--amber);
+  font: 700 14px var(--mono);
+}
+.gen-teaser__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 46ch;
+}
+.gen-teaser__value {
+  margin: 0;
+  color: var(--muted-cream);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.gen-teaser__value strong {
+  color: var(--cream);
+}
+.gen-teaser__cta {
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .gen-teaser {
+    gap: 14px;
+    padding: 16px;
+  }
+  .gen-teaser__frame {
+    width: clamp(56px, 18vw, 72px);
+  }
+  .gen-teaser__value {
+    font-size: 13px;
+  }
+}

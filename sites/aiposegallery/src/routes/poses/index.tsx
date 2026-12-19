@@ -9,6 +9,7 @@ import { ACTION_ORIGINALS } from '~/site/action-originals';
 import site from '../../../site.config';
 import { Icon } from '~/site/icons';
 import { PoseFigure, POSE_TWO_COLUMN_SIZES } from '~/site/pose-figure';
+import { PoseGeneratorTeaser } from '~/site/pose-generator-teaser';
 import { POSES, POSE_CATEGORIES, posesInCategory } from '~/site/pose-library';
 import { ROUTE_POSES } from '~/site/pose-route-metadata';
 
@@ -96,6 +97,8 @@ function PoseLibraryIndex() {
           <Link className="button button-outline" to="/">Back to the gallery</Link>
         </div>
       </section>
+
+      <PoseGeneratorTeaser cta="Put a reference pose on your photo" />
 
       <section className="lib-categories">
         <h2>Seven categories</h2>

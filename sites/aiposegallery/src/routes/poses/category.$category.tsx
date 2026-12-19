@@ -9,7 +9,8 @@ import { maleLibraryPoses } from '~/site/male-pose-references';
 import { UPPER_BODY_ORIGINALS } from '~/site/upper-body-originals';
 import { ACTION_ORIGINALS } from '~/site/action-originals';
 import { ROUTE_POSES, ROUTE_CATEGORY_BY_SLUG } from '~/site/pose-route-metadata';
-import { trackPoseEvent } from '../../lib/pose-analytics';
+import { trackPoseEvent, trackPoseGeneratorPlacement } from '../../lib/pose-analytics';
+import { PoseGeneratorTeaser } from '~/site/pose-generator-teaser';
 import { CATEGORY_FAQS } from '~/site/category-faqs';
 
 interface QuickPreviewItem {
@@ -179,6 +180,8 @@ function CategoryPage() {
         {entry.slug === 'upper-body' && <p className="lib-category-detail-note">The first set shows upper-body details cropped from full images. The original upper-body studies below are separate images.</p>}
       </header>
 
+      <PoseGeneratorTeaser cta="Put a pose from this category on your photo" />
+
       <div className="lib-category-toolbar">
         <div className="lib-category-filter-field">
           <label htmlFor="category-pose-filter">Filter {entry.category.toLowerCase()} pose references</label>
@@ -215,13 +218,25 @@ function CategoryPage() {
       {filteredMembers.length > 0 && (
         <div className="lib-category-grid-poses">
           {filteredMembers.map((pose) => (
-            <Link key={pose.id} to="/poses/$slug" params={{ slug: pose.slug }} className="lib-tile">
-              <span className="lib-tile-image"><PoseFigure pose={pose} sizes={entry.slug === 'upper-body' ? POSE_AUTO_GRID_SIZES : cardSizes} thumbnail={entry.slug !== 'upper-body'} className={entry.slug === 'upper-body' ? 'pose-figure--upper-detail' : ''} alt={entry.slug === 'upper-body' ? upperBodyDetailAlt(pose.name) : undefined} /></span>
-              <span className="lib-tile-caption">
-                <strong>{pose.name}</strong>
-                <small>{pose.summary}</small>
-              </span>
-            </Link>
+            <div className="lib-card-wrap" key={pose.id}>
+              <Link to="/poses/$slug" params={{ slug: pose.slug }} className="lib-tile">
+                <span className="lib-tile-image"><PoseFigure pose={pose} sizes={entry.slug === 'upper-body' ? POSE_AUTO_GRID_SIZES : cardSizes} thumbnail={entry.slug !== 'upper-body'} className={entry.slug === 'upper-body' ? 'pose-figure--upper-detail' : ''} alt={entry.slug === 'upper-body' ? upperBodyDetailAlt(pose.name) : undefined} /></span>
+                <span className="lib-tile-caption">
+                  <strong>{pose.name}</strong>
+                  <small>{pose.summary}</small>
+                </span>
+              </Link>
+              <Link
+                className="lib-card-generator"
+                to="/pose-generator"
+                search={{ pose: pose.id }}
+                hash="create"
+                aria-label={`Use ${pose.name} in the AI pose generator`}
+                onClick={() => trackPoseGeneratorPlacement('from_category')}
+              >
+                Use in AI generator →
+              </Link>
+            </div>
           ))}
         </div>
       )}
@@ -235,7 +250,7 @@ function CategoryPage() {
             <button type="button" className="lib-pose-preview-btn" onClick={() => { setFlipped(false); setPreview({ id: pose.id, name: pose.name, source: pose.source, width: pose.width, height: pose.height, alt: pose.alt, label: 'ACTION STUDY' }); }}>Inspect &amp; flip here</button>
             <a className="lib-pose-download" href={pose.source} download={`${pose.id}.webp`}>Download image</a>
             <a className="lib-pose-download" href={`/gesture-drawing?set=selected&pose=${pose.id}#practice`}>Practise this study with a timer</a>
-            <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this study in the AI generator</Link>
+            <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_category')}>Use this study in the AI generator</Link>
           </article>)}
         </div>
       </section>}
@@ -249,7 +264,7 @@ function CategoryPage() {
             <button type="button" className="lib-pose-preview-btn" onClick={() => { setFlipped(false); setPreview({ id: pose.id, name: pose.name, source: pose.source, width: pose.width, height: pose.height, alt: pose.alt, label: 'UPPER-BODY STUDY' }); }}>Inspect &amp; flip here</button>
             <a className="lib-pose-download" href={pose.source} download={`${pose.id}.webp`}>Download image</a>
             <a className="lib-pose-download" href={`/gesture-drawing?set=selected&pose=${pose.id}#practice`}>Practise this study with a timer</a>
-            <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this study in the AI generator</Link>
+            <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_category')}>Use this study in the AI generator</Link>
           </article>)}
         </div>
       </section>}
@@ -291,7 +306,7 @@ function CategoryPage() {
           <h2>Generate your own reference in one of these poses</h2>
           <p>Choose a detailed reference in the generator, or upload an image you have permission to use.</p>
         </div>
-        <Link className="button button-dark" to="/pose-generator" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Open the AI pose generator <Icon name="arrow" className="icon" /></Link>
+        <Link className="button button-dark" to="/pose-generator" onClick={() => trackPoseGeneratorPlacement('from_category')}>Open the AI pose generator <Icon name="arrow" className="icon" /></Link>
       </section>
 
       <section className="lib-category-others">

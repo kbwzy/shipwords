@@ -9,7 +9,7 @@ import { PoseDownload } from '~/site/pose-detail-actions';
 import { maleLibraryPoses } from '~/site/male-pose-references';
 import { upperBodyLibraryPoses } from '~/site/upper-body-originals';
 import { ROUTE_POSES, ROUTE_POSE_BY_SLUG, ROUTE_POSE_REDIRECTS, ROUTE_CATEGORIES } from '~/site/pose-route-metadata';
-import { trackPoseEvent } from '../../lib/pose-analytics';
+import { trackPoseGeneratorPlacement } from '../../lib/pose-analytics';
 import {
   POSE_BY_ID,
   POSE_BY_SLUG,
@@ -126,9 +126,13 @@ function PosePage() {
       <div className="lib-pose-layout">
         <div className="lib-pose-figures">
           <PosePrimaryFigure key={pose.id} pose={pose}>
-              <PoseDownload poseId={pose.id} view="hero" />
-              <Link className="lib-pose-download" to="/gesture-drawing" search={{ set: 'selected', pose: pose.id }} hash="practice">Practise this pose with a timer</Link>
-              <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this pose in the AI generator</Link>
+              <div className="lib-pose-stage-actions">
+                <Link className="button button-dark lib-pose-generate" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_detail')}>Use this pose with your photo (3 free) <Icon name="arrow" className="icon" /></Link>
+                <div className="lib-pose-stage-secondary">
+                  <PoseDownload poseId={pose.id} view="hero" />
+                  <Link className="lib-pose-download" to="/gesture-drawing" search={{ set: 'selected', pose: pose.id }} hash="practice">Practise this pose with a timer</Link>
+                </div>
+              </div>
           </PosePrimaryFigure>
           <p className="lib-pose-alternate-note">The alternate studies below are AI-generated images. The person and pose can differ; they are not guaranteed views of the same figure.</p>
           <div className="lib-pose-views">
@@ -142,7 +146,7 @@ function PosePage() {
                   {reviewedPoseViewDescription(pose.id, view) && <span className="lib-pose-view-description" aria-hidden="true">{poseViewAlt(pose, view)}</span>}
                   <PoseDownload poseId={pose.id} view={view} />
                   <Link className="lib-pose-download" to="/gesture-drawing" search={{ set: 'selected', pose: pose.id, view }} hash="practice">Practise this study with a timer</Link>
-                  <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id, view }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Use this study in the AI generator</Link>
+                  <Link className="lib-pose-download" to="/pose-generator" search={{ pose: pose.id, view }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_detail')}>Use this study in the AI generator</Link>
                 </figcaption>
               </figure>
             ))}
@@ -185,10 +189,10 @@ function PosePage() {
         <div>
           <div className="eyebrow"><span /> MAKE IT YOURS</div>
           <h2>Put this pose on your own reference</h2>
-          <p>Take this study to the studio and generate a new image in the same pose, or browse the rest of the {category.category.toLowerCase()} studies first.</p>
+          <p>Take this study to the studio and generate a new image in the same pose — 3 free tries, no sign-up — or browse the rest of the {category.category.toLowerCase()} studies first.</p>
         </div>
         <div className="lib-cta-actions">
-          <Link className="button button-dark" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseEvent('pose_generator_from_reference')}>Open the pose studio <Icon name="arrow" className="icon" /></Link>
+          <Link className="button button-dark" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_detail')}>Open the pose studio <Icon name="arrow" className="icon" /></Link>
           <Link className="button button-outline" to="/poses/category/$category" params={{ category: category.slug }}>All {category.title.toLowerCase()} <Icon name="arrow" className="icon" /></Link>
         </div>
       </section>
