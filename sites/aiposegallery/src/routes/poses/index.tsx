@@ -128,7 +128,7 @@ function PoseLibraryIndex() {
           drawing problems that shape suits.
         </p>
         <p>
-          <Link to="/pose-generator">Pose generator</Link> · <Link to="/pricing">Pricing</Link> · <Link to="/">Gallery home</Link>
+          <Link to="/pose-generator">AI pose generator</Link> · <Link to="/pricing">Pricing</Link> · <Link to="/">Gallery home</Link>
         </p>
       </section>
       <section className="lib-faq" aria-labelledby="pose-library-faq-heading">

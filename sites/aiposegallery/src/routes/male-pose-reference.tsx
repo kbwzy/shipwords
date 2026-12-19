@@ -144,7 +144,7 @@ function MalePoseReferencePage() {
       <li><strong>Capture the gesture in 20–40 seconds.</strong> Trace the line of action and head direction, then mark the foot, knee, or seat that carries the figure's weight.</li>
       <li><strong>Block the figure in one or two minutes.</strong> Add simple shapes for the head, rib cage, and pelvis; compare the shoulder and hip angles before drawing the limbs.</li>
       <li><strong>Study the silhouette for up to five minutes.</strong> Check the spaces between the limbs and where they overlap before adding clothing and hands. For anatomy study, compare these AI references with real-life or anatomical sources.</li>
-    </ol><p>Use the <a href="/gesture-drawing?set=male#practice">male pose timed practice set</a> to work through the references. You can also explore the <Link to="/poses">pose library</Link> or choose a reference in the <Link to="/pose-generator">pose generator</Link>.</p></section>
+    </ol><p>Use the <a href="/gesture-drawing?set=male#practice">male pose timed practice set</a> to work through the references. You can also explore the <Link to="/poses">pose library</Link> or choose a reference in the <Link to="/pose-generator">AI pose generator</Link>.</p></section>
     <section className="lib-faq" aria-labelledby="male-faq-heading">
       <h2 id="male-faq-heading">Male pose reference FAQ</h2>
       {MALE_FAQ.map((item) => <details key={item.question}>

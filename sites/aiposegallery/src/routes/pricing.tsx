@@ -25,7 +25,7 @@ function PricingPage() {
       <LandingPlans page showHeading={false} labelledBy="pricing-page-title" source="pricing_page" />
       <div className="pricing-page__actions">
         <Link to="/pose-generator" hash="create" className="pricing-page__secondary-link">
-          Try image generation first →
+          Try the AI pose generator from photo →
         </Link>
         <Link to="/poses" className="button button-outline">
           Explore the gallery <Icon name="arrow" className="icon" />

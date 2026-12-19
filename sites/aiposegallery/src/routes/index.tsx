@@ -94,7 +94,7 @@ function GalleryPage() {
             <Link to="/female-pose-reference">Female references</Link>
             <a href="/male-pose-reference">Male references</a>
             <Link to="/gesture-drawing">Drawing practice</Link>
-            <Link to="/pose-generator">Pose generator</Link>
+            <Link to="/pose-generator">AI pose generator</Link>
             <Link to="/pricing">Pricing</Link>
           </p>
         </div>
