@@ -153,13 +153,16 @@ export function Plans({
       <div className="plans">
         {site.products.map((product) => {
           const featured = product.id === 'pack_15';
+          const starterEntry = product.id === 'pack_5';
           return (
             <article key={product.id} className={`plan${featured ? ' plan--featured' : ''}`}>
               {featured && <span className="plan-badge">MOST POPULAR</span>}
+              {starterEntry && <span className="plan-badge plan-badge--entry">START HERE</span>}
               <Heading>{product.name}</Heading>
               <p className="price">{formatPrice(product)}</p>
               <p className="plan-unit">{formatUnitPrice(product)}</p>
               <p>{describe(product)}</p>
+              {starterEntry && <p className="plan-entry-note">Lowest-price entry pack — the one shown after your free generations.</p>}
               <button
                 type="button"
                 className="primary"
@@ -177,7 +180,7 @@ export function Plans({
         })}
       </div>
       {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
-      {checkoutLink && <p><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open secure checkout</a></p>}
+      {checkoutLink && <p className="checkout-fallback" role="status"><strong>Your browser blocked the checkout window.</strong><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open secure checkout in a new tab →</a></p>}
       <p className="muted">
         {m.common_pay_fine()} {/* Opens in a new tab so the dialog and generator input are kept. */}
         <Link to="/refunds" target="_blank" rel="noopener">

@@ -1,6 +1,8 @@
 import { createPoseJob, recoverPoseJob } from './pose-jobs.server.ts';
 import { poseSessionOwner, startPoseSession } from './pose-session.server.ts';
 import { getPrivateImage } from './private-media.server.ts';
+import { poseIpPrefixHash, poseTrialQuota, poseTrialRemaining } from './pose-admission.server.ts';
+import { POSE_TRIAL_LIMITS } from './pose-limits.server.ts';
 
 type Workflow = {create(options:{id:string;params:{jobId:string}}):Promise<unknown>;get(id:string):Promise<{status():Promise<{status:string}>}>};
 export type PoseHttpEnv = {db:D1Database;bucket:R2Bucket;workflow:Workflow;origin:string;cookieSecret:string;ipHashSecret?:string;
@@ -37,6 +39,12 @@ function poseFailureMessage(errorCode: Job['error_code']): string {
     case 'quote_expired_or_invalid':
     case 'workflow_pre_submit_failed':
       return 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.';
+    case 'insufficient_credits':
+      return 'Not enough credits for this request. No credit was charged. Buy a pack from Pricing to continue.';
+    case 'workflow_dispatch_failed':
+      return 'This request could not be dispatched and was not sent to the image model. A paid request is refunded automatically; contact support with the task ID if the credit does not return.';
+    case 'abandoned_before_dispatch':
+      return 'This request stopped before generation and was not sent to the image model. No credit was charged. Please try again.';
     case 'upstream_content_rejected':
       return 'The image model rejected this request after submission. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.';
     case 'upstream_failed':
@@ -53,7 +61,8 @@ function poseFailureMessage(errorCode: Job['error_code']): string {
 /** Only call for enabled pose routes, after binding and canonical origin checks. */
 export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Response> {
   const pathname=new URL(request.url).pathname;
-  if(pathname==='/api/pose/session' && request.method==='POST')return startPoseSession(request,env.origin,env.cookieSecret);
+  if(pathname==='/api/pose/session' && request.method==='POST')return poseSessionResponse(request,env);
+  if(pathname==='/api/pose/quota' && request.method==='GET')return poseQuotaResponse(request,env);
   if(pathname==='/api/pose/jobs' && request.method==='GET')return listPoseJobs(request,env);
   if(pathname==='/api/pose/jobs' && request.method==='POST')return createPoseJob(request,env);
   if(pathname==='/api/pose/recover' && request.method==='GET') {
@@ -75,7 +84,12 @@ export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Re
   if(!job)return json({error:'Not found'},404);
   if(match[2]) {
     if(job.status!=='succeeded'||!job.output_key)return json({error:'Not found'},404);
-    return getPrivateImage(env.bucket,job.owner_id,job.output_key);
+    // A result URL with ?download=1 serves an attachment so mobile browsers save the
+    // file instead of opening or blocking an inline image; ownership checks are unchanged.
+    const download=new URL(request.url).searchParams.get('download')==='1';
+    // The filename extension is derived inside getPrivateImage from the stored object's
+    // verified content type; result keys are extensionless pose-media/<uuid> values.
+    return getPrivateImage(env.bucket,job.owner_id,job.output_key,download);
   }
   const status=await visibleStatus(env,job);
   return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});
@@ -98,4 +112,52 @@ async function listPoseJobs(request:Request,env:PoseHttpEnv):Promise<Response> {
     });
   }
   return json({jobs});
+}
+
+/**
+ * Server-computed trial allowance for this cookie owner and IP, never guessed in the
+ * browser. A visitor whose session cookie is not set yet has used none of the owner
+ * allowance, so the owner count defaults to the full limit while the site and IP caps
+ * still apply. The response reveals only this visitor's own remaining count and the
+ * fixed public limits — no other visitor's data, no raw address, no stored IP.
+ */
+/** null: no verifiable IP hash, so no allowance can be computed and the caller must fail closed. */
+async function poseQuota(request:Request,env:PoseHttpEnv):Promise<{remaining:number}|null> {
+  const nowMs=Date.now();
+  const ownerId=await poseSessionOwner(request,env.cookieSecret);
+  const ipHash=await poseIpPrefixHash(request.headers.get('cf-connecting-ip'),env.ipHashSecret,nowMs);
+  if(!ipHash)return null;
+  if(!ownerId)return {remaining:await poseIpCappedRemaining(env,ipHash,nowMs)};
+  const quota=await poseTrialQuota(env.db,{ownerId,ipHash,nowMs});
+  return {remaining:poseTrialRemaining(quota)};
+}
+
+/** A visitor without a session cookie yet: the full owner allowance, capped by the shared site and IP budgets. */
+async function poseIpCappedRemaining(env:PoseHttpEnv,ipHash:string,nowMs:number):Promise<number> {
+  const day=new Date(nowMs).toISOString().slice(0,10);
+  const [ip,site]=await Promise.all([
+    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(ipHash,day).first<{count:number}>(),
+    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
+  ]);
+  return Math.max(0,Math.min(POSE_TRIAL_LIMITS.dailyOwnerLimit,POSE_TRIAL_LIMITS.dailySiteLimit-(site?.count??0),POSE_TRIAL_LIMITS.dailyIpLimit-(ip?.count??0)));
+}
+
+/** GET /api/pose/quota: the remaining trial count for this session, or 401 without a session. */
+async function poseQuotaResponse(request:Request,env:PoseHttpEnv):Promise<Response> {
+  if(!await poseSessionOwner(request,env.cookieSecret))return json({error:'Start a session before checking quota.'},401);
+  const quota=await poseQuota(request,env);
+  if(!quota)return json({error:'Generation is temporarily unavailable.'},503);
+  return json({remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit});
+}
+
+/** POST /api/pose/session now also returns the same remaining count with the fresh cookie. */
+async function poseSessionResponse(request:Request,env:PoseHttpEnv):Promise<Response> {
+  const response=await startPoseSession(request,env.origin,env.cookieSecret);
+  if(!response.ok)return response;
+  const quota=await poseQuota(request,env);
+  if(!quota)return response;
+  const body=await response.json() as {ready:boolean};
+  const headers=new Headers({'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  for(const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie',cookie);
+  return new Response(JSON.stringify({...body,remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit}),{headers});
 }

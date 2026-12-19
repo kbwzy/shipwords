@@ -84,8 +84,8 @@ it('uses the Cloudflare IP prefix across concurrent sessions and ignores forward
   const make=(cookie:string,key:string,ip:string,forwarded:string)=>{const form=new FormData();form.set('consent','yes');form.set('prompt','stand');return new Request(`${origin}/api/pose`,{method:'POST',headers:{origin,cookie,'idempotency-key':key,'cf-connecting-ip':ip,'x-forwarded-for':forwarded},body:form});};
   const keys=cookies.map(()=>`request_${crypto.randomUUID()}`);
   const responses=await Promise.all(cookies.map((cookie,i)=>createPoseJob(make(cookie,keys[i]!,`198.51.100.${i+1}`,`203.0.${i}.1`),deps)));
-  expect(responses.filter(r=>r.status===202)).toHaveLength(12);
-  expect(responses.filter(r=>r.status===429)).toHaveLength(8);
+  expect(responses.filter(r=>r.status===202)).toHaveLength(4);
+  expect(responses.filter(r=>r.status===429)).toHaveLength(16);
   const index=responses.findIndex(r=>r.status===202);
   const first=await responses[index]!.json() as {id:string};
   const retry=await createPoseJob(make(cookies[index]!,keys[index]!,'198.51.100.250','1.2.3.4'),deps);

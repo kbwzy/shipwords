@@ -17,12 +17,12 @@ describe('pose admission in D1', () => {
     for(const bad of ['','1.2.3.999','01.2.3.4','2001:db8::1%eth0','1.2.3.4:80','1.2.3.4, 5.6.7.8']) expect(await poseIpPrefixHash(bad,secret,day)).toBeNull();
   });
 
-  it('enforces a shared 12 request IP-prefix cap atomically and keeps retries free', async () => {
+  it('enforces a shared 4 request IP-prefix cap atomically and keeps retries free', async () => {
     const nowMs=Date.UTC(2061,0,1), prefix=crypto.randomUUID(), inputDigest='a'.repeat(64), secret='i'.repeat(48);
     const ipHash=(await poseIpPrefixHash('203.0.113.8',secret,nowMs))!;
     const requests=Array.from({length:60},(_,i)=>({ownerId:`owner_${prefix}_${i}`,requestKey:`request-${String(i).padStart(8,'0')}`,inputDigest,nowMs,ipHash}));
     const results=await Promise.all(requests.map(input=>admitTrialPoseRequest(env.DB,input)));
-    expect(results.filter(r=>r.kind==='accepted')).toHaveLength(12);
+    expect(results.filter(r=>r.kind==='accepted')).toHaveLength(4);
     const index=results.findIndex(r=>r.kind==='accepted');
     const retries=await Promise.all(Array.from({length:30},()=>admitTrialPoseRequest(env.DB,requests[index]!)));
     expect(retries.every(r=>r.kind==='existing')).toBe(true);

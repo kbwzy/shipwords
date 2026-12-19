@@ -32,6 +32,15 @@ export async function storePoseTaskInput(bucket:R2Bucket,taskId:string,ownerId:s
   await bucket.put(`pose-tasks/${taskId}/manifest.json`,JSON.stringify(manifest),{httpMetadata:{contentType:'application/json'},customMetadata:metadata});
 }
 
+/** Best-effort cleanup for an admitted task that never reached dispatch; the retention lifecycle removes any leftovers. */
+export async function discardPoseTaskInput(bucket:R2Bucket,taskId:string):Promise<void> {
+  if(!UUID.test(taskId))return;
+  const prefix=`pose-tasks/${taskId}/`;
+  for(const name of ['photo','pose','manifest.json']) {
+    try { await bucket.delete(prefix+name); } catch { /* The R2 lifecycle rule expires pose-tasks/ objects after a day. */ }
+  }
+}
+
 /** Internal worker access is bound to the task's server-derived owner, never a client path. */
 export async function loadPoseTaskInput(bucket:R2Bucket,taskId:string,ownerId:string):Promise<PoseInput | null> {
   if(!UUID.test(taskId)||!OWNER.test(ownerId))return null;

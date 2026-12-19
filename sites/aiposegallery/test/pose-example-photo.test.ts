@@ -16,7 +16,12 @@ describe('example photo', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
     vi.stubGlobal('window', { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
-    vi.stubGlobal('fetch', fetcher);
+    // The workspace pings /api/pose/quota once on mount; answer it here so the strict
+    // fetcher never sees it and stays the sole record of example-photo traffic.
+    const shielded: typeof fetch = (input, init) => input === '/api/pose/quota'
+      ? Promise.resolve(new Response('{"error":"no session"}', { status: 401, headers: { 'content-type': 'application/json' } }))
+      : fetcher(input, init);
+    vi.stubGlobal('fetch', shielded as typeof fetch);
     vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:example').mockReturnValueOnce('blob:user-photo');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     await act(() => { renderer = create(createElement(Harness, { withPose })); });

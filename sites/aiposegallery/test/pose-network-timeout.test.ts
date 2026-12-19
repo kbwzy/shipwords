@@ -12,7 +12,7 @@ describe('interrupted generation requests', () => {
   let renderer: ReactTestRenderer | undefined;
   afterEach(async () => { if (renderer) await act(() => renderer!.unmount()); renderer = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  async function mount(saved: string | null, fetcher: typeof fetch, withPose = false, selected?: LibraryPose) {
+  async function mount(saved: string | null, fetcher: typeof fetch, withPose = false, selected?: LibraryPose, quota: { remaining: number } | null = null) {
     let stored = saved;
     const timers = new Map<number, { callback: () => void; delay: number }>();
     let nextTimer = 0;
@@ -21,7 +21,13 @@ describe('interrupted generation requests', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', storage);
     vi.stubGlobal('window', { gtag, setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; }, clearTimeout: (key: number) => timers.delete(key) });
-    vi.stubGlobal('fetch', fetcher);
+    // The workspace queries /api/pose/quota once on mount. Answer it here so the call
+    // stays invisible to the strict fetcher and its recorded calls: without a mounted
+    // session the endpoint answers 401 and the indicator stays hidden.
+    const quotaAnswer: typeof fetch = (input, init) => input === '/api/pose/quota'
+      ? Promise.resolve(new Response(JSON.stringify(quota ? { ready: true, dailyOwnerLimit: 3, dailySiteLimit: 30, ...quota } : { error: 'no session' }), { status: quota ? 200 : 401, headers: { 'content-type': 'application/json' } }))
+      : fetcher(input, init);
+    vi.stubGlobal('fetch', quotaAnswer as typeof fetch);
     await act(() => { renderer = create(createElement(PoseGeneratorPreview, { choice: withPose ? selected ?? maleLibraryPoses[0]! : null, onChoose: () => {}, library: [], apiMode: 'remote' })); });
     const fire = async (delay: number) => {
       const entry = [...timers].find(([, timer]) => timer.delay === delay);
@@ -40,7 +46,7 @@ describe('interrupted generation requests', () => {
       if (input === '/api/pose/session') return new Response(null, { status: 204 });
       if (input === '/api/pose/jobs') return new Response(JSON.stringify({ id: ++submitted === 1 ? first : second, status: 'queued' }), { headers: { 'content-type': 'application/json' } });
       if (input === `/api/pose/jobs/${first}`) return new Response(JSON.stringify({ id: first, status: 'succeeded', resultUrl: `/api/pose/jobs/${first}/result` }), { headers: { 'content-type': 'application/json' } });
-      if (input === `/api/pose/jobs/${first}/result`) return new Response('mock image', { headers: { 'content-type': 'image/png' } });
+      if (input === `/api/pose/jobs/${first}/result?download=1`) return new Response('mock image', { headers: { 'content-type': 'image/png' } });
       throw new Error(`Unexpected request: ${String(input)}`);
     });
     const { app, fire, gtag } = await mount(null, fetcher as typeof fetch);
@@ -62,7 +68,7 @@ describe('interrupted generation requests', () => {
     vi.stubGlobal('document', { createElement: () => ({ click }) });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previous-result');
     await act(async () => { previous.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fetcher.mock.calls.map(([url]) => url)).toContain(`/api/pose/jobs/${first}/result`);
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain(`/api/pose/jobs/${first}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
     expect(submitted).toBe(2);
     await act(() => renderer!.unmount()); renderer = undefined;
@@ -127,6 +133,107 @@ describe('interrupted generation requests', () => {
     expect(gtag.mock.calls).toContainEqual(['event', 'pose_credit_offer_shown']);
     expect(getStored()).toBeNull();
     expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+  });
+
+  it('shows the honest exhausted-trial copy with the per-image price and the reason', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ status: 'trial_limit_reached', error: 'The daily trial limit has been reached.', reason: 'owner_limit', remaining: 0 }, { status: 429 }));
+    const { app } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const text = JSON.stringify(app.toJSON());
+    expect(text).toContain('You’ve used your 3 free generations today');
+    expect(text).toContain('$1.00 / credit');
+    expect(text).toContain('never expire, no subscription');
+    expect(text).toContain('Free generations reset at 00:00 UTC.');
+    expect(text).not.toContain('Free trial unavailable right now');
+    // The server-computed quota indicator shows the exhausted state.
+    expect(text).toContain('0 / 3 free generations left today');
+  });
+
+  it('shows the quota indicator from the server count after each accepted trial', async () => {
+    let created = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ id: `11234567-89ab-4cde-8fab-0123456789ab${created++}`, status: 'accepted', billing: 'trial', remaining: 1 }, { headers: { 'content-type': 'application/json' } }));
+    const { app } = await mount(null, fetcher as typeof fetch);
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    expect(JSON.stringify(app.toJSON())).not.toContain('free generations left today');
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(app.toJSON())).toContain('1 / 3 free generations left today');
+    // A paid generation clears the trial indicator instead of counting down further.
+    const paidFetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? Response.json({ ready: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 })
+      : Response.json({ id: '21234567-89ab-4cde-8fab-0123456789ab', status: 'accepted', billing: 'credits' }, { headers: { 'content-type': 'application/json' } }));
+    const paidApp = await mount(null, paidFetcher as typeof fetch);
+    await act(() => paidApp.app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => paidApp.app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { paidApp.app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(paidApp.app.toJSON())).not.toContain('free generations left today');
+  });
+
+  it('shows the returning visitor their remaining trial count before any submission', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/pose/session') return new Response(null, { status: 204 });
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    // The mount-time quota lookup answers 200 with the server-computed allowance.
+    const returning = await mount(null, fetcher as typeof fetch, false, undefined, { remaining: 1 });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(returning.app.toJSON())).toContain('1 / 3 free generations left today');
+    // Without a pose session the endpoint's 401 keeps the workspace quiet.
+    const anonymous = await mount(null, fetcher as typeof fetch);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(JSON.stringify(anonymous.app.toJSON())).not.toContain('free generations left today');
+  });
+
+  it('keeps the Starter offer hidden while the exhausted trial runs and shows it once when the task finishes', async () => {
+    const third = '31234567-89ab-4cde-8fab-0123456789ab';
+    let jobs = 0;
+    let polls = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/pose/session') return new Response(JSON.stringify({ ready: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }), { headers: { 'content-type': 'application/json' } });
+      if (input === '/api/pose/jobs') {
+        jobs += 1;
+        if (jobs === 1) return new Response(JSON.stringify({ id: third, status: 'accepted', billing: 'trial', remaining: 0 }), { headers: { 'content-type': 'application/json' } });
+        return new Response(JSON.stringify({ status: 'trial_limit_reached', error: 'The daily trial limit has been reached.', reason: 'owner_limit', remaining: 0 }), { status: 429, headers: { 'content-type': 'application/json' } });
+      }
+      if (input === `/api/pose/jobs/${third}`) {
+        polls += 1;
+        return polls === 1
+          ? new Response(JSON.stringify({ id: third, status: 'queued' }), { headers: { 'content-type': 'application/json' } })
+          : new Response(JSON.stringify({ id: third, status: 'succeeded', resultUrl: `/api/pose/jobs/${third}/result` }), { headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    // Text-only input keeps this flow free of image preparation; the third attempt is
+    // accepted with remaining = 0 and the task starts queued.
+    const { app, fire, gtag } = await mount(null, fetcher as typeof fetch);
+    const offer = () => app.root.findAll((node) => node.type === 'button' && node.children.includes('Get 5 generations for $4.99'));
+    const shown = () => gtag.mock.calls.filter((call) => call[1] === 'pose_credit_offer_shown');
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    // The third request is accepted with remaining = 0; the card must not appear and the
+    // shown event must not fire while the task is only queued.
+    expect(offer()).toHaveLength(0);
+    expect(shown()).toHaveLength(0);
+    await fire(2_500);
+    expect(offer()).toHaveLength(0);
+    expect(shown()).toHaveLength(0);
+    await fire(2_500);
+    // Once the task finishes the card appears beside the result — exactly once.
+    expect(offer()).toHaveLength(1);
+    expect(shown()).toHaveLength(1);
+    expect(JSON.stringify(app.toJSON())).toContain('You’ve used your 3 free generations today');
+    // A fourth attempt hits the server's 429: still one shown event, one visible card.
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(offer()).toHaveLength(1);
+    expect(shown()).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(2);
   });
 
   it.each(upperBodyLibraryPoses)('prepares the whole $id image for a mocked generation request', async (pose) => {
@@ -321,7 +428,7 @@ describe('interrupted generation requests', () => {
     const { app, fire } = await mount(id, fetcher as typeof fetch);
     const download = app.root.find((node) => node.type === 'button' && node.children.includes('Download previous result ↓'));
     await act(async () => { download.props.onClick(); await Promise.resolve(); });
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result?download=1`]);
     await fire(60_000);
     expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
     expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(1);
@@ -331,6 +438,6 @@ describe('interrupted generation requests', () => {
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(click).toHaveBeenCalledOnce();
     expect(download.parent!.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(0);
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result`, `/api/pose/jobs/${id}/result`]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`/api/pose/jobs/${id}/result?download=1`, `/api/pose/jobs/${id}/result?download=1`]);
   });
 });

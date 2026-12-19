@@ -17,11 +17,18 @@ describe('quick pose selection', () => {
   let renderer: ReactTestRenderer | undefined;
   afterEach(async () => { if (renderer) await act(() => renderer!.unmount()); renderer = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+  // The workspace queries /api/pose/quota once on mount. Bare stubs must at least answer
+  // that call (a quiet 401), and assertions measure only non-quota traffic below.
+  const quietFetch = () => vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/quota'
+    ? new Response('{"error":"no session"}', { status: 401, headers: { 'content-type': 'application/json' } })
+    : (undefined as unknown as Response));
+  const poseNetworkCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url !== '/api/pose/quota');
+
   async function mount(initial?: LibraryPose | null, library: LibraryPose[] = poses, saved: string | null = null) {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => saved, setItem: () => {}, removeItem: () => {} });
     vi.stubGlobal('window', { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
-    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('fetch', quietFetch());
     await act(() => { renderer = create(createElement(Harness, { initial, library })); });
     return renderer!;
   }
@@ -40,7 +47,7 @@ describe('quick pose selection', () => {
     await act(() => card.props.onClick());
     expect(cards()).toHaveLength(0);
     expect(app.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${name}`)).toHaveLength(1);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('offers smaller images for gallery cards while preserving the selected source', async () => {
@@ -112,7 +119,7 @@ describe('quick pose selection', () => {
     await act(() => app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__library-button').props.onClick());
     await act(() => libraryPose()[1]!.props.onClick());
     expect(gtag).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('still selects a pose when analytics throws', async () => {
@@ -121,14 +128,14 @@ describe('quick pose selection', () => {
     const quick = app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[0]!;
     await act(() => quick.props.onClick());
     expect(app.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${poses.find((pose) => pose.id === 'neutral-stance')!.name}`)).toHaveLength(1);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('accepts an external gallery choice when the form is available', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
     vi.stubGlobal('window', { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
-    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('fetch', quietFetch());
     const ref = createRef<ExternalSelection>();
     await act(() => { renderer = create(createElement(Harness, { externalSelectionRef: ref })); });
     const selected = poses.find((pose) => pose.id === 'standing-arms-crossed')!;
@@ -136,7 +143,7 @@ describe('quick pose selection', () => {
     await act(() => { accepted = ref.current!.selectExternalPose(selected); });
     expect(accepted).toBe(true);
     expect(renderer!.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${selected.name}`)).toHaveLength(1);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('rejects an external gallery choice while a previous request is unresolved', async () => {
@@ -145,7 +152,7 @@ describe('quick pose selection', () => {
     const storage = { getItem: () => saved, setItem: vi.fn(), removeItem: vi.fn() };
     vi.stubGlobal('sessionStorage', storage);
     vi.stubGlobal('window', { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
-    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('fetch', quietFetch());
     const ref = createRef<ExternalSelection>();
     const initial = poses.find((pose) => pose.id === 'neutral-stance')!;
     await act(() => { renderer = create(createElement(Harness, { initial, externalSelectionRef: ref })); });
@@ -154,7 +161,7 @@ describe('quick pose selection', () => {
     expect(accepted).toBe(false);
     expect(renderer!.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${initial.name}`)).toHaveLength(1);
     expect(storage.removeItem).not.toHaveBeenCalled();
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('rejects an external choice while an earlier request is being recovered', async () => {
@@ -172,8 +179,8 @@ describe('quick pose selection', () => {
     expect(accepted).toBe(false);
     expect(renderer!.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${initial.name}`)).toHaveLength(1);
     expect(storage.removeItem).not.toHaveBeenCalled();
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('/api/pose/recover');
+    expect(poseNetworkCalls()).toHaveLength(1);
+    expect(poseNetworkCalls()[0]![0]).toBe('/api/pose/recover');
   });
 
   it('presents four available pose shortcuts and distinguishes alternate images', async () => {
@@ -191,7 +198,7 @@ describe('quick pose selection', () => {
       expect(updated.filter((node) => node.props['aria-pressed']).map((node) => node.props['aria-label'])).toEqual([updated[index]!.props['aria-label']]);
       expect(app.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${poses.find((pose) => pose.id === id)!.name}`)).toHaveLength(1);
     }
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('preserves the chosen photo, requires consent, and replaces a custom pose without generating', async () => {
@@ -215,7 +222,7 @@ describe('quick pose selection', () => {
     const consent = app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox');
     await act(() => consent.props.onChange({ target: { checked: true } }));
     expect(generate().props.disabled).toBe(false);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
     expect(url).toHaveBeenCalledTimes(2);
   });
 
@@ -237,7 +244,7 @@ describe('quick pose selection', () => {
     expect(generate().props.disabled).toBe(true);
     await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
     expect(generate().props.disabled).toBe(false);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('keeps a validated custom pose after an oversized replacement and clears its notice when removed', async () => {
@@ -257,7 +264,7 @@ describe('quick pose selection', () => {
     await act(() => app.root.find((node) => node.type === 'button' && node.children.includes('Remove pose image')).props.onClick());
     expect(app.root.findAll((node) => node.props.role === 'alert')).toHaveLength(0);
     expect(revoke).toHaveBeenCalledWith('blob:chosen-pose');
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('retains a validated photo until its replacement decodes and restores it after a decode error', async () => {
@@ -317,7 +324,7 @@ describe('quick pose selection', () => {
     expect(revoke).toHaveBeenCalledWith('blob:old');
     expect(revoke).not.toHaveBeenCalledWith('blob:newest');
     expect(generate().props.disabled).toBe(false);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('cancels pending pose validation without changing the previous gallery selection', async () => {
@@ -350,7 +357,7 @@ describe('quick pose selection', () => {
     expect(revoke).not.toHaveBeenCalledWith('blob:new-pose');
     await act(() => renderer!.unmount()); renderer = undefined;
     expect(revoke).toHaveBeenCalledWith('blob:new-pose');
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('replaces a gallery pose only after the custom image passes validation', async () => {
@@ -364,7 +371,7 @@ describe('quick pose selection', () => {
     await act(() => app.root.find((node) => node.type === 'img' && node.props.src === 'blob:new-custom').props.onLoad({ currentTarget: { naturalWidth: 800, naturalHeight: 1000 } }));
     expect(app.root.findAll((node) => node.props['aria-label'] === `Selected pose: ${selected.name}`)).toHaveLength(0);
     expect(app.root.findAll((node) => node.type === 'img' && node.props.src === 'blob:new-custom')).toHaveLength(2);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('only offers shortcuts for poses present in the supplied library', async () => {
@@ -382,7 +389,7 @@ describe('quick pose selection', () => {
     expect(form.props.disabled).toBe(true);
     expect(app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')).toHaveLength(4);
     expect(app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.disabled).toBe(true);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('keeps a completed result when the already selected shortcut is pressed again', async () => {
@@ -403,7 +410,7 @@ describe('quick pose selection', () => {
     expect(shortcut.props['aria-pressed']).toBe(true);
     await act(() => shortcut.props.onClick());
     expect(app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__download')).toHaveLength(1);
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(poseNetworkCalls()).toHaveLength(1);
   });
 
   it('keeps the completed result available for download while preparing a different pose', async () => {
@@ -421,20 +428,20 @@ describe('quick pose selection', () => {
     await act(() => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[1]!.props.onClick());
     expect(app.root.findAll((node) => node.props['aria-label'] === 'Selected pose: Arms crossed')).toHaveLength(1);
     const download = app.root.find((node) => node.type === 'button' && node.children.includes('Download previous result ↓'));
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(poseNetworkCalls()).toHaveLength(1);
     const click = vi.fn();
     vi.stubGlobal('document', { createElement: () => ({ click }) });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previous-result');
     vi.mocked(fetch).mockResolvedValueOnce(new Response('image bytes', { headers: { 'content-type': 'image/png' } }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(vi.mocked(fetch).mock.calls[1]![0]).toBe(`/api/pose/jobs/${id}/result`);
+    expect(poseNetworkCalls()[1]![0]).toBe(`/api/pose/jobs/${id}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(poseNetworkCalls()).toHaveLength(2);
     vi.mocked(fetch).mockResolvedValueOnce(new Response('unavailable', { status: 404 }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const previousPanel = download.parent!;
     expect(previousPanel.findAll((node) => node.props.role === 'alert' && node.children.join('').includes('Could not download'))).toHaveLength(1);
-    expect(vi.mocked(fetch).mock.calls[2]![0]).toBe(`/api/pose/jobs/${id}/result`);
+    expect(poseNetworkCalls()[2]![0]).toBe(`/api/pose/jobs/${id}/result?download=1`);
     expect(click).toHaveBeenCalledOnce();
     vi.mocked(fetch).mockResolvedValueOnce(new Response('image bytes', { headers: { 'content-type': 'image/png' } }));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -458,17 +465,17 @@ describe('quick pose selection', () => {
     await act(() => { renderer = create(createElement(Harness)); });
     expect(renderer!.root.findAll((node) => node.type === 'button' && node.children.includes('Download previous result ↓'))).toHaveLength(1);
     expect([...saved.entries()]).toEqual([['aipose:remote-previous-result', id]]);
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(poseNetworkCalls()).toHaveLength(1);
   });
 
   it('ignores malformed saved result identifiers without sending a request', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: (key: string) => key === 'aipose:remote-previous-result' ? 'https://example.com/result' : null, setItem: () => {}, removeItem: () => {} });
     vi.stubGlobal('window', { setTimeout: vi.fn(() => 1), clearTimeout: vi.fn() });
-    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('fetch', quietFetch());
     await act(() => { renderer = create(createElement(Harness)); });
     expect(renderer!.root.findAll((node) => node.type === 'button' && node.children.includes('Download previous result ↓'))).toHaveLength(0);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(poseNetworkCalls()).toHaveLength(0);
   });
 
   it('keeps the previous link on the current page when tab storage is unavailable', async () => {
@@ -482,7 +489,7 @@ describe('quick pose selection', () => {
     await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     await act(() => renderer!.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[1]!.props.onClick());
     expect(renderer!.root.findAll((node) => node.type === 'button' && node.children.includes('Download previous result ↓'))).toHaveLength(1);
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(poseNetworkCalls()).toHaveLength(1);
   });
 
   it('lets the visitor retry a failed result preview without creating another generation', async () => {
@@ -504,7 +511,7 @@ describe('quick pose selection', () => {
     const retry = app.root.find((node) => node.type === 'button' && node.children.includes('Retry preview'));
     await act(() => retry.props.onClick());
     expect(result().props.src).toBe(`/api/pose/jobs/${id}/result`);
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(poseNetworkCalls()).toHaveLength(1);
     vi.mocked(fetch).mockResolvedValueOnce(new Response('unavailable', { status: 404 }));
     const download = app.root.find((node) => node.type === 'button' && node.children.includes('Download image ↓'));
     await act(async () => { download.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
