@@ -175,7 +175,7 @@ describe('high-intent internal links to /pose-generator', () => {
     expectDescriptiveAnchors(html, '/guides/');
     expect(html).toContain('>free AI pose generator</a>');
     const list = html.split('<ul class="guides-list">')[1]?.split('</ul>')[0] ?? '';
-    expect((list.match(/<li>/g) ?? []).length).toBe(2);
+    expect((list.match(/<li>/g) ?? []).length).toBe(5);
   });
 
   it('guide 1: body, FAQ and related links all resolve with descriptive anchors', () => {
