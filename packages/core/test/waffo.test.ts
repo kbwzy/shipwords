@@ -832,5 +832,14 @@ describe('Waffo sandbox billing', () => {
     const freshOpen = { ...wonFact, dispute: 'open' as const, fetchedAt: t1 + 1000 };
     expect(await applyPayment(ctx, freshOpen)).toBe('applied');
     expect((await getBalance(db, userId)).available).toBe(0);
+
+    // Replaying the older won snapshot must NOT undo the newer open chargeback clawback.
+    expect(await applyPayment(ctx, wonFact)).toBe('applied');
+    expect((await getBalance(db, userId)).available).toBe(0);
+
+    // A newer won snapshot DOES resolve the open chargeback and restore credits.
+    const newerWon = { ...wonFact, dispute: 'won' as const, fetchedAt: t1 + 2000 };
+    expect(await applyPayment(ctx, newerWon)).toBe('applied');
+    expect((await getBalance(db, userId)).available).toBe(5);
   });
 });

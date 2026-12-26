@@ -120,7 +120,13 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
       set: {
         chargeRef: sql`coalesce(excluded.charge_ref, ${payments.chargeRef})`,
         amountRefunded: sql`max(excluded.amount_refunded, ${payments.amountRefunded})`,
-        disputeStatus: sql`case when (${payments.disputeStatus} = 'won' and excluded.dispute_status = 'open' and excluded.fetched_at >= ${payments.fetchedAt}) or ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status else ${payments.disputeStatus} end`,
+        disputeStatus: sql`case
+          when (${payments.disputeStatus} = 'won' and excluded.dispute_status = 'open')
+            or (${payments.disputeStatus} = 'open' and excluded.dispute_status = 'won')
+          then case when excluded.fetched_at >= ${payments.fetchedAt} then excluded.dispute_status else ${payments.disputeStatus} end
+          when ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status
+          else ${payments.disputeStatus}
+        end`,
         fetchedAt: sql`max(excluded.fetched_at, ${payments.fetchedAt})`,
         updatedAt: Date.now(),
       },
