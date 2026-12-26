@@ -1,5 +1,6 @@
 import { pageHead } from '@shipwords/core/seo';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { FEMALE_POSE_GROUPS, FEMALE_POSE_REFERENCES } from '~/site/female-pose-references';
 import { FEMALE_ACTION_ORIGINALS } from '~/site/action-originals';
 import { ROUTE_FEMALE_POSES } from '~/site/pose-route-metadata';
@@ -67,6 +68,25 @@ const DRAWING_NOTES: Readonly<Record<string, string>> = {
 };
 
 function FemalePoseReferencePage() {
+  const [zipDownloading, setZipDownloading] = useState(false);
+  const zipResetTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (zipResetTimer.current !== null) window.clearTimeout(zipResetTimer.current);
+  }, []);
+
+  function handleZipDownload() {
+    trackPoseEvent('female_pose_pack_download_started');
+    setZipDownloading(true);
+    if (typeof window !== 'undefined') {
+      if (zipResetTimer.current !== null) window.clearTimeout(zipResetTimer.current);
+      zipResetTimer.current = window.setTimeout(() => {
+        zipResetTimer.current = null;
+        setZipDownloading(false);
+      }, 3000);
+    }
+  }
+
   return (
     <article className="female-reference">
       <nav className="lib-breadcrumb" aria-label="Breadcrumb">
@@ -100,21 +120,30 @@ function FemalePoseReferencePage() {
           ))}
         </ul>
         <div className="female-reference__actions">
-          <a className="button button-dark" href="#female-standing">
-            Browse the references
+          <Link
+            className="button button-dark"
+            to="/pose-generator"
+            search={{ pose: 'neutral-stance' }}
+            hash="create"
+            onClick={() => trackPoseGeneratorPlacement('from_female_ref')}
+          >
+            Try in AI pose generator (3 free tries)
+          </Link>
+          <a
+            className="button button-outline"
+            href="/female-pose-references.zip"
+            download
+            onClick={handleZipDownload}
+          >
+            {zipDownloading ? 'Downloading…' : `Download the ${FEMALE_POSE_REFERENCES.length} main images (ZIP)`}
           </a>
           <Link className="button button-outline" to="/gesture-drawing" search={{ set: 'female' }} hash="practice">
             Practice these female poses with a timer
           </Link>
-          <a className="button button-outline" href="/female-pose-references.zip" download onClick={() => trackPoseEvent('female_pose_pack_download_started')}>
-            Download the {FEMALE_POSE_REFERENCES.length} main images (ZIP)
+          <a className="button button-outline" href="#female-standing">
+            Browse the references
           </a>
         </div>
-        <p className="female-reference__generator-entry">
-          <Link to="/pose-generator" search={{ pose: 'neutral-stance' }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_female_ref')}>
-            Use any pose on your own photo — 3 free tries, no sign-up →
-          </Link>
-        </p>
         <p>
           Browse {FEMALE_POSE_REFERENCES.length} free female pose reference images for figure drawing and
           character art. Whether you need a woman pose reference for character sheets or a female pose reference
@@ -183,10 +212,24 @@ function FemalePoseReferencePage() {
             <h3>More female action references</h3>
             <p className="female-reference__category-note">These independent AI-generated images are available individually on the action page. They are not included in the {FEMALE_POSE_REFERENCES.length}-image ZIP or the female practice set.</p>
             <div className="female-reference__grid">
-              {FEMALE_ACTION_ORIGINALS.map((pose) => <a key={pose.id} href={`/poses/category/action#${pose.id}`} className="lib-tile">
-                <span className="lib-tile-image"><span className="pose-figure"><img src={pose.source} srcSet={`${pose.thumbnailSource} 480w, ${pose.source} ${pose.width}w`} sizes={POSE_TWO_COLUMN_SIZES} alt={pose.alt} width={pose.width} height={pose.height} loading="lazy" decoding="async" /></span></span>
-                <span className="lib-tile-caption"><strong>{pose.name}</strong><small>Single-image action study</small></span>
-              </a>)}
+              {FEMALE_ACTION_ORIGINALS.map((pose) => (
+                <div className="lib-card-wrap" key={pose.id}>
+                  <a href={`/poses/category/action#${pose.id}`} className="lib-tile">
+                    <span className="lib-tile-image"><span className="pose-figure"><img src={pose.source} srcSet={`${pose.thumbnailSource} 480w, ${pose.source} ${pose.width}w`} sizes={POSE_TWO_COLUMN_SIZES} alt={pose.alt} width={pose.width} height={pose.height} loading="lazy" decoding="async" /></span></span>
+                    <span className="lib-tile-caption"><strong>{pose.name}</strong><small>Single-image action study</small></span>
+                  </a>
+                  <Link
+                    className="lib-card-generator"
+                    to="/pose-generator"
+                    search={{ pose: pose.id }}
+                    hash="create"
+                    aria-label={`Use ${pose.name} in the AI pose generator`}
+                    onClick={() => trackPoseGeneratorPlacement('from_female_ref')}
+                  >
+                    Use in AI generator →
+                  </Link>
+                </div>
+              ))}
             </div>
           </div>}
         </section>
@@ -223,7 +266,7 @@ function FemalePoseReferencePage() {
             permission to use.
           </p>
         </div>
-        <Link className="button button-dark" to="/pose-generator" onClick={() => trackPoseGeneratorPlacement('from_female_ref')}>
+        <Link className="button button-dark" to="/pose-generator" hash="create" onClick={() => trackPoseGeneratorPlacement('from_female_ref')}>
           Open the AI pose generator
         </Link>
       </section>

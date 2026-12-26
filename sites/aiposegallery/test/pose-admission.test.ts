@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { admitPoseRequest, admitTrialPoseRequest, poseIpPrefixHash } from '../src/site/pose-admission.server';
+import { admitPaidPoseRequest, admitPoseRequest, admitTrialPoseRequest, poseIpPrefixHash, poseTrialQuota, TRIAL_NON_COST_FAILURE_CODES } from '../src/site/pose-admission.server';
 
 describe('pose admission in D1', () => {
   it('groups normalized prefixes with a secret and UTC day, without exposing an address', async () => {
@@ -101,5 +101,72 @@ describe('pose admission in D1', () => {
     const results=await Promise.all(Array.from({length:100},(_,i)=>admitTrialPoseRequest(env.DB,{ownerId,requestKey:`request-${String(i).padStart(8,'0')}`,inputDigest,nowMs,ipHash:'1'.repeat(64)})));
     expect(results.filter(result=>result.kind==='accepted')).toHaveLength(3);
     expect(results.filter(result=>result.kind==='limit')).toHaveLength(97);
+  });
+
+  it('isolates free trial caps from paid rows and confirmed pre-submit failures while counting uncertain and upstream failures', async () => {
+    const nowMs = Date.UTC(2065, 3, 10);
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const ownerId = `owner_${crypto.randomUUID()}`;
+    const ipHash = '9'.repeat(64);
+    const inputDigest = 'f'.repeat(64);
+
+    // 35 paid rows on the same UTC day (including same owner and IP) must NOT consume any free trial quota.
+    for (let i = 0; i < 35; i++) {
+      const paid = await admitPaidPoseRequest(env.DB, {
+        ownerId: i < 5 ? ownerId : `paid_${i}`,
+        requestKey: `paid-req-${String(i).padStart(4, '0')}`,
+        inputDigest,
+        nowMs,
+        ipHash: i < 5 ? ipHash : i.toString(16).padStart(64, '0'),
+        userId: `user_${i}`,
+      });
+      expect(paid.kind).toBe('accepted');
+    }
+
+    // Confirmed pre-submit system failures (upstream_job_id IS NULL + allowlisted code) do not consume free trial slots.
+    for (const [index, code] of TRIAL_NON_COST_FAILURE_CODES.entries()) {
+      await env.DB.prepare(
+        `INSERT INTO pose_requests (id, owner_id, request_key, input_digest, day, ip_hash, status, created_at, upstream_job_id, error_code, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, 'failed', ?, NULL, ?, NULL)`,
+      ).bind(crypto.randomUUID(), ownerId, `presubmit-${index}-${crypto.randomUUID().slice(0, 8)}`, inputDigest, day, ipHash, nowMs, code).run();
+    }
+
+    // All free trial budgets (site 30, owner 3, ip 4) are still completely intact.
+    expect(await poseTrialQuota(env.DB, { ownerId, ipHash, nowMs })).toEqual({
+      siteRemaining: 30,
+      ownerRemaining: 3,
+      ipRemaining: 4,
+    });
+
+    // Post-submit failures, uncertain rows, and policy-blocked prompts MUST still count fail-closed.
+    const countedRows: Array<{ status: string; upstreamJobId: string | null; errorCode: string | null }> = [
+      { status: 'failed', upstreamJobId: 'job_upstream_1', errorCode: 'upstream_failed' },
+      { status: 'unknown', upstreamJobId: null, errorCode: 'submit_outcome_unknown' },
+      { status: 'failed', upstreamJobId: null, errorCode: 'prompt_blocked' },
+    ];
+    for (const [index, row] of countedRows.entries()) {
+      await env.DB.prepare(
+        `INSERT INTO pose_requests (id, owner_id, request_key, input_digest, day, ip_hash, status, created_at, upstream_job_id, error_code, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      ).bind(crypto.randomUUID(), ownerId, `counted-${index}-${crypto.randomUUID().slice(0, 8)}`, inputDigest, day, ipHash, row.status, nowMs, row.upstreamJobId, row.errorCode).run();
+    }
+
+    // Owner has now used 3 counted trial rows (ownerRemaining = 0, ipRemaining = 1, siteRemaining = 27).
+    expect(await poseTrialQuota(env.DB, { ownerId, ipHash, nowMs })).toEqual({
+      siteRemaining: 27,
+      ownerRemaining: 0,
+      ipRemaining: 1,
+    });
+    expect((await admitTrialPoseRequest(env.DB, { ownerId, requestKey: 'blocked-trial-01', inputDigest, nowMs, ipHash })).kind).toBe('limit');
+
+    // Another visitor on a fresh IP can still be admitted because paid rows did not burn the 30/day site cap.
+    const otherTrial = await admitTrialPoseRequest(env.DB, {
+      ownerId: `other_${crypto.randomUUID()}`,
+      requestKey: 'other-trial-0001',
+      inputDigest,
+      nowMs,
+      ipHash: '8'.repeat(64),
+    });
+    expect(otherTrial.kind).toBe('accepted');
   });
 });

@@ -45,10 +45,38 @@ export async function poseIpPrefixHash(ip:string|null, secret:string|undefined, 
 }
 
 /**
+ * Confirmed pre-submit system/pricing failures that never called the upstream image
+ * generation provider (`upstream_job_id IS NULL`). Excluding only these from the free
+ * trial budget prevents infrastructure glitches from burning the 30/day free allowance
+ * while keeping post-submit failures, uncertain (`unknown` / `submit_outcome_unknown`)
+ * rows, and policy-blocked prompts counted fail-closed.
+ */
+export const TRIAL_NON_COST_FAILURE_CODES = [
+  'workflow_dispatch_failed',
+  'abandoned_before_dispatch',
+  'workflow_pre_submit_failed',
+  'quote_unavailable_or_over_budget',
+  'quote_expired_or_invalid',
+  'prompt_screening_unavailable',
+] as const;
+
+const TRIAL_NON_COST_FAILURE_SQL = TRIAL_NON_COST_FAILURE_CODES.map((code) => `'${code}'`).join(', ');
+
+/**
+ * Shared SQL predicate for rows that consume the free trial budget:
+ * - Only guest/trial rows (`user_id IS NULL`); paid rows never eat into free trial caps.
+ * - Excludes confirmed pre-submit zero-provider-cost system failures (`upstream_job_id IS NULL`
+ *   with an allowlisted pre-submit failure code).
+ * - Keeps succeeded, in-flight, uncertain (`unknown`), post-submit failed, and policy-blocked rows counted.
+ */
+export const TRIAL_BUDGET_ROW_FILTER = `user_id IS NULL AND NOT (status = 'failed' AND upstream_job_id IS NULL AND error_code IN (${TRIAL_NON_COST_FAILURE_SQL}))`;
+
+/**
  * Claim one daily generation slot. Caller must supply an owner from verified server auth,
  * a digest of the validated input and fixed server-side limits. One atomic SQL statement
- * enforces the budget even when several Workers submit concurrently. A claimed slot is
- * not released for failed or ambiguous upstream requests: they can still incur costs.
+ * enforces the budget even when several Workers submit concurrently. Trial requests
+ * (`userId === null`) count only billable/active/uncertain trial rows (`user_id IS NULL`),
+ * so paid requests and confirmed pre-submit system failures never exhaust the free trial budget.
  */
 export async function admitPoseRequest(db: D1Database, input: {
   ownerId: string; requestKey: string; inputDigest: string; nowMs: number;
@@ -60,11 +88,12 @@ export async function admitPoseRequest(db: D1Database, input: {
   if (!/^[A-Za-z0-9_:-]{1,160}$/.test(ownerId) || !/^[A-Za-z0-9_-]{8,128}$/.test(requestKey) || !/^[a-f0-9]{64}$/.test(inputDigest) || !/^[a-f0-9]{64}$/.test(ipHash) || !Number.isSafeInteger(nowMs) || nowMs < 0 || !Number.isFinite(new Date(nowMs).getTime()) || [dailySiteLimit,dailyOwnerLimit,dailyIpLimit].some(limit=>!Number.isSafeInteger(limit)||limit<0||limit>10000)) throw new Error('Invalid pose admission parameters');
   const day = new Date(nowMs).toISOString().slice(0, 10);
   const id = crypto.randomUUID();
+  const budgetScope = userId === null ? TRIAL_BUDGET_ROW_FILTER : 'user_id IS NOT NULL';
   const inserted = await db.prepare(`INSERT INTO pose_requests (id, owner_id, request_key, input_digest, day, status, created_at, ip_hash, user_id)
     SELECT ?, ?, ?, ?, ?, 'accepted', ?, ?, ?
-    WHERE (SELECT count(*) FROM pose_requests WHERE day = ?) < ?
-      AND (SELECT count(*) FROM pose_requests WHERE owner_id = ? AND day = ?) < ?
-      AND (SELECT count(*) FROM pose_requests WHERE ip_hash = ? AND day = ?) < ?
+    WHERE (SELECT count(*) FROM pose_requests WHERE day = ? AND ${budgetScope}) < ?
+      AND (SELECT count(*) FROM pose_requests WHERE owner_id = ? AND day = ? AND ${budgetScope}) < ?
+      AND (SELECT count(*) FROM pose_requests WHERE ip_hash = ? AND day = ? AND ${budgetScope}) < ?
     ON CONFLICT(owner_id, request_key) DO NOTHING
     RETURNING id, input_digest, status`).bind(id, ownerId, requestKey, inputDigest, day, nowMs, ipHash, userId, day, dailySiteLimit, ownerId, day, dailyOwnerLimit, ipHash, day, dailyIpLimit).first<AdmissionRow>();
   if (inserted) return { kind: 'accepted', id: inserted.id, status: inserted.status };
@@ -79,8 +108,9 @@ export function admitTrialPoseRequest(db: D1Database, input: {ownerId:string;req
 
 /**
  * Server-computed remaining trial allowance for an owner/IP pair today, in the order
- * the admission SQL checks them. The count includes failed or uncertain jobs because a
- * claimed slot is never released. Callers must supply a verified owner and IP hash;
+ * the admission SQL checks them. Counts only free trial rows (`user_id IS NULL`) and
+ * excludes confirmed pre-submit zero-provider-cost failures while keeping post-submit
+ * failed or uncertain jobs counted. Callers must supply a verified owner and IP hash;
  * the response never reveals any other visitor's data or a raw address.
  */
 export async function poseTrialQuota(db: D1Database, input: {ownerId:string;ipHash:string|null;nowMs:number}): Promise<{siteRemaining:number;ownerRemaining:number;ipRemaining:number|null}> {
@@ -88,9 +118,9 @@ export async function poseTrialQuota(db: D1Database, input: {ownerId:string;ipHa
   const day = new Date(input.nowMs).toISOString().slice(0, 10);
   const remaining = (used: number, limit: number) => Math.max(0, limit - used);
   const [site, owner, ip] = await Promise.all([
-    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
-    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE owner_id = ? AND day = ?').bind(input.ownerId, day).first<{count:number}>(),
-    input.ipHash ? db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(input.ipHash, day).first<{count:number}>() : null,
+    db.prepare(`SELECT count(*) AS count FROM pose_requests WHERE day = ? AND ${TRIAL_BUDGET_ROW_FILTER}`).bind(day).first<{count:number}>(),
+    db.prepare(`SELECT count(*) AS count FROM pose_requests WHERE owner_id = ? AND day = ? AND ${TRIAL_BUDGET_ROW_FILTER}`).bind(input.ownerId, day).first<{count:number}>(),
+    input.ipHash ? db.prepare(`SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ? AND ${TRIAL_BUDGET_ROW_FILTER}`).bind(input.ipHash, day).first<{count:number}>() : null,
   ]);
   return {
     siteRemaining: remaining(site?.count ?? 0, POSE_TRIAL_LIMITS.dailySiteLimit),

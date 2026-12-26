@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PoseAuthContext, type PoseAuthState } from '../src/lib/pose-auth-state';
 import { PoseGeneratorPreview } from '../src/site/pose-generator-preview';
 import { maleLibraryPoses } from '../src/site/male-pose-references';
 import { upperBodyLibraryPoses } from '../src/site/upper-body-originals';
@@ -12,15 +13,16 @@ describe('interrupted generation requests', () => {
   let renderer: ReactTestRenderer | undefined;
   afterEach(async () => { if (renderer) await act(() => renderer!.unmount()); renderer = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  async function mount(saved: string | null, fetcher: typeof fetch, withPose = false, selected?: LibraryPose, quota: { remaining: number } | null = null) {
+  async function mount(saved: string | null, fetcher: typeof fetch, withPose = false, selected?: LibraryPose, quota: { remaining: number } | null = null, options: { signedIn?: boolean; authContext?: PoseAuthState } = {}) {
     let stored = saved;
     const timers = new Map<number, { callback: () => void; delay: number }>();
     let nextTimer = 0;
     const gtag = vi.fn();
+    const dispatchEvent = vi.fn();
     const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; }, removeItem: () => { stored = null; } };
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', storage);
-    vi.stubGlobal('window', { gtag, setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; }, clearTimeout: (key: number) => timers.delete(key) });
+    vi.stubGlobal('window', { gtag, dispatchEvent, setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; }, clearTimeout: (key: number) => timers.delete(key) });
     // The workspace queries /api/pose/quota once on mount. Answer it here so the call
     // stays invisible to the strict fetcher and its recorded calls: without a mounted
     // session the endpoint answers 401 and the indicator stays hidden.
@@ -28,14 +30,22 @@ describe('interrupted generation requests', () => {
       ? Promise.resolve(new Response(JSON.stringify(quota ? { ready: true, dailyOwnerLimit: 3, dailySiteLimit: 30, ...quota } : { error: 'no session' }), { status: quota ? 200 : 401, headers: { 'content-type': 'application/json' } }))
       : fetcher(input, init);
     vi.stubGlobal('fetch', quotaAnswer as typeof fetch);
-    await act(() => { renderer = create(createElement(PoseGeneratorPreview, { choice: withPose ? selected ?? maleLibraryPoses[0]! : null, onChoose: () => {}, library: [], apiMode: 'remote' })); });
+    const preview = createElement(PoseGeneratorPreview, {
+      choice: withPose ? selected ?? maleLibraryPoses[0]! : null,
+      onChoose: () => {},
+      library: [],
+      apiMode: 'remote',
+      ...(options.signedIn !== undefined ? { signedIn: options.signedIn } : {}),
+    });
+    const tree = options.authContext ? createElement(PoseAuthContext.Provider, { value: options.authContext }, preview) : preview;
+    await act(() => { renderer = create(tree); });
     const fire = async (delay: number) => {
       const entry = [...timers].find(([, timer]) => timer.delay === delay);
       expect(entry, `timer ${delay} ms`).toBeDefined();
       timers.delete(entry![0]);
       await act(async () => { entry![1].callback(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     };
-    return { app: renderer!, fire, getStored: () => stored, timers, gtag };
+    return { app: renderer!, fire, getStored: () => stored, timers, gtag, dispatchEvent };
   }
 
   it('preserves the completed result when generating again with unchanged inputs', async () => {
@@ -229,11 +239,110 @@ describe('interrupted generation requests', () => {
     expect(offer()).toHaveLength(1);
     expect(shown()).toHaveLength(1);
     expect(JSON.stringify(app.toJSON())).toContain('You’ve used your 3 free generations today');
-    // A fourth attempt hits the server's 429: still one shown event, one visible card.
-    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    // For a guest with 0 free generations remaining, clicking the primary CTA opens Pricing
+    // instead of firing a dead repeat 429 request.
+    const primary = app.root.findByProps({ className: 'pg-preview__generate' });
+    expect(primary.children.join('')).toContain('Get credits to continue');
+    await act(async () => { primary.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(offer()).toHaveLength(1);
     expect(shown()).toHaveLength(1);
-    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(2);
+    expect(gtag.mock.calls).toContainEqual(['event', 'pose_credit_offer_clicked']);
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+  });
+
+  it('never locks out a signed-in user or pending auth state when guest trial quota is 0', async () => {
+    for (const options of [{ signedIn: true }, { authContext: 'loading' as const }]) {
+      let submitted = 0;
+      const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+        if (input === '/api/pose/session') return Response.json({ ready: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 });
+        if (input === '/api/pose/jobs') {
+          submitted += 1;
+          return Response.json({ id: '41234567-89ab-4cde-8fab-0123456789ab', status: 'accepted', billing: 'credits' });
+        }
+        throw new Error(`Unexpected request: ${String(input)}`);
+      });
+      const { app } = await mount(null, fetcher as typeof fetch, false, undefined, { remaining: 0 }, options);
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+      await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+      const generate = app.root.findByProps({ className: 'pg-preview__generate' });
+      expect(generate.props.disabled).toBe(false);
+      expect(generate.children.join('')).toContain('Generate image');
+      await act(async () => { generate.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(submitted).toBe(1);
+      await act(() => renderer!.unmount());
+      renderer = undefined;
+    }
+  });
+
+  it('stops repeat 402/429 clicks by switching the primary CTA to Pricing and allows signed-in retry after top-up', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? new Response(null, { status: 204 })
+      : Response.json({ status: 'credits_required', error: 'Not enough credits.' }, { status: 402 }));
+    const { app, gtag, dispatchEvent } = await mount(null, fetcher as typeof fetch, false, undefined, null, { signedIn: true });
+    await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'A standing adult figure' } }));
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+    expect(gtag.mock.calls).toContainEqual(['event', 'pose_request_4xx', { status_code: 402, error_code: 'credits_required', auth_state: 'signed_in' }]);
+    // Second click opens Pricing instead of looping another 402.
+    await act(async () => { app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/pose/jobs')).toHaveLength(1);
+    expect(dispatchEvent).toHaveBeenCalled();
+    expect(gtag.mock.calls).toContainEqual(['event', 'pose_credit_offer_clicked']);
+  });
+
+  it('shows a non-blocking multi-person prompt hint without blocking submission', async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
+    const { app } = await mount(null, fetcher as typeof fetch);
+    const brief = () => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief'));
+    const hint = () => app.root.findAll((node) => node.props.className === 'pg-preview__multi-person-hint');
+    await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(() => brief().props.onChange({ target: { value: 'A standing adult woman' } }));
+    expect(hint()).toHaveLength(0);
+    await act(() => brief().props.onChange({ target: { value: 'Two adults embracing' } }));
+    expect(hint()).toHaveLength(1);
+    // Hint is non-blocking: Generate remains enabled.
+    expect(app.root.findByProps({ className: 'pg-preview__generate' }).props.disabled).toBe(false);
+  });
+
+  it('tracks 5xx, fetch network errors, needs_attention, and failed terminal error_code', async () => {
+    // 1) HTTP 503 with fixed enum status
+    const fetcher503 = vi.fn(async (input: RequestInfo | URL) => input === '/api/pose/session'
+      ? new Response(null, { status: 204 })
+      : Response.json({ status: 'workflow_dispatch_failed', error: 'dispatch failed' }, { status: 503 }));
+    const first = await mount(null, fetcher503 as typeof fetch);
+    await act(() => first.app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'standing' } }));
+    await act(() => first.app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { first.app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(first.gtag.mock.calls).toContainEqual(['event', 'pose_request_5xx', { status_code: 503, error_code: 'workflow_dispatch_failed', auth_state: 'guest' }]);
+    expect(first.gtag.mock.calls.some((call) => call[1] === 'pose_request_network_error')).toBe(false);
+    await act(() => renderer!.unmount()); renderer = undefined;
+
+    // 2) Fetch exception -> pose_request_network_error
+    const fetcherErr = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/pose/session') return new Response(null, { status: 204 });
+      throw new TypeError('Failed to fetch');
+    });
+    const second = await mount(null, fetcherErr as typeof fetch);
+    await act(() => second.app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'standing' } }));
+    await act(() => second.app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
+    await act(async () => { second.app.root.findByProps({ className: 'pg-preview__generate' }).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(second.gtag.mock.calls).toContainEqual(['event', 'pose_request_network_error', { error_code: 'network_error', auth_state: 'guest' }]);
+    await act(() => renderer!.unmount()); renderer = undefined;
+
+    // 3) Polling halts on needs_attention -> pose_needs_attention
+    const fetcherAttention = vi.fn(async () => Response.json({ id, status: 'needs_attention' }));
+    const third = await mount(JSON.stringify({ id, key: 'request-attn' }), fetcherAttention as typeof fetch);
+    await third.fire(2_500);
+    expect(third.gtag.mock.calls).toContainEqual(['event', 'pose_needs_attention']);
+    await act(() => renderer!.unmount()); renderer = undefined;
+
+    // 4) Polling ends in failed with server errorCode -> pose_failed_terminal with error_code
+    const fetcherFailed = vi.fn(async () => Response.json({ id, status: 'failed', error: 'Upstream failed', errorCode: 'upstream_failed' }));
+    const fourth = await mount(JSON.stringify({ id, key: 'request-fail' }), fetcherFailed as typeof fetch);
+    await fourth.fire(2_500);
+    expect(fourth.gtag.mock.calls).toContainEqual(['event', 'pose_failed_terminal', { error_code: 'upstream_failed' }]);
   });
 
   it.each(upperBodyLibraryPoses)('prepares the whole $id image for a mocked generation request', async (pose) => {
@@ -357,7 +466,11 @@ describe('interrupted generation requests', () => {
     await act(async () => { finish(new Response(JSON.stringify({ error: 'late response' }), { status: 429 })); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(JSON.parse(getStored()!)).toEqual({ id, key });
-    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_generation_attempted']]);
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'pose_setup_started'],
+      ['event', 'pose_generation_attempted'],
+      ['event', 'pose_request_network_error', { error_code: 'timeout', auth_state: 'guest' }],
+    ]);
   });
 
   it('does not submit a generation when session setup times out', async () => {
@@ -375,7 +488,7 @@ describe('interrupted generation requests', () => {
     expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_session_setup_failed']]);
   });
 
-  it('records an initial 4xx response without sending the error or input to analytics', async () => {
+  it('records an initial 4xx response with fixed enums without sending the error or input to analytics', async () => {
     const fetcher = vi.fn(async (url: RequestInfo | URL) => url === '/api/pose/session'
       ? new Response(null, { status: 204 })
       : new Response(JSON.stringify({ error: 'private details' }), { status: 429, headers: { 'content-type': 'application/json' } }));
@@ -383,7 +496,13 @@ describe('interrupted generation requests', () => {
     await act(() => app.root.find((node) => node.type === 'textarea' && String(node.props.id).endsWith('-brief')).props.onChange({ target: { value: 'private prompt' } }));
     await act(() => app.root.find((node) => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } }));
     await act(async () => { app.root.find((node) => node.type === 'button' && node.props.className === 'pg-preview__generate').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(gtag.mock.calls).toEqual([['event', 'pose_setup_started'], ['event', 'pose_generation_attempted'], ['event', 'pose_request_4xx']]);
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'pose_setup_started'],
+      ['event', 'pose_generation_attempted'],
+      ['event', 'pose_request_4xx', { status_code: 429, error_code: 'other', auth_state: 'guest' }],
+    ]);
+    expect(JSON.stringify(gtag.mock.calls)).not.toContain('private details');
+    expect(JSON.stringify(gtag.mock.calls)).not.toContain('private prompt');
   });
 
   it('lets a visitor retry a hung recovery with the same saved key', async () => {

@@ -16,7 +16,7 @@ export function analyticsScripts(site: SiteConfig, options: AnalyticsScriptOptio
       ? `,'${ga4}',{page_location:window.location.pathname === '/billing/return' ? window.location.origin + window.location.pathname : window.location.href}`
       : `,'${ga4}'`;
     scripts.push(
-      { src: `https://www.googletagmanager.com/gtag/js?id=${ga4}`, async: true },
+      { src: `https://www.googletagmanager.com/gtag/js?id=${ga4}`, async: true, crossOrigin: 'anonymous' },
       {
         children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config'${config});`,
       },

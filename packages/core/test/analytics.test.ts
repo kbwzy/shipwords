@@ -67,9 +67,31 @@ describe('analytics script', () => {
     expect(analyticsScripts({ analytics: {} } as unknown as SiteConfig)).toEqual([]);
   });
 
-  it('Clarity script embeds the project id', () => {
+  it('Clarity script embeds the project id without crossorigin', () => {
     const scripts = analyticsScripts({ analytics: { clarity: 'z7nnys9r4v' } } as unknown as SiteConfig);
     expect(JSON.stringify(scripts)).toContain('https://www.clarity.ms/tag/');
     expect(JSON.stringify(scripts)).toContain('z7nnys9r4v');
+    expect(JSON.stringify(scripts)).not.toContain('crossOrigin');
+    expect(JSON.stringify(scripts)).not.toContain('crossorigin');
+  });
+
+  it('adds crossOrigin anonymous only to gtag/js and never to Clarity or Rybbit', () => {
+    const site = {
+      analytics: { ga4: 'G-TEST', clarity: 'z7nnys9r4v', rybbit: { siteId: 'abc' } },
+    } as unknown as SiteConfig;
+    const scripts = analyticsScripts(site);
+    const gtag = scripts.find((s) => typeof s.src === 'string' && s.src.includes('googletagmanager.com/gtag/js'));
+    const rybbit = scripts.find((s) => typeof s.src === 'string' && s.src.startsWith('/stats/'));
+    const clarity = scripts.find((s) => typeof s.children === 'string' && s.children.includes('clarity.ms'));
+    expect(gtag).toEqual({
+      src: 'https://www.googletagmanager.com/gtag/js?id=G-TEST',
+      async: true,
+      crossOrigin: 'anonymous',
+    });
+    expect(rybbit).toEqual({ src: '/stats/script.js?siteId=abc', defer: true });
+    expect(rybbit).not.toHaveProperty('crossOrigin');
+    expect(clarity).not.toHaveProperty('crossOrigin');
+    expect(String(clarity?.children)).not.toContain('crossOrigin');
+    expect(String(clarity?.children)).not.toContain('crossorigin');
   });
 });
