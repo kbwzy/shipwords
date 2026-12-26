@@ -1,5 +1,6 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type Ref } from 'react';
 import { normalizePoseErrorCode, trackPoseEvent, trackPoseResultOnce, type PoseEventAuthState } from '../lib/pose-analytics';
+import { POSE_ERROR_CODES, POSE_TRIAL_NON_COST_FAILURE_CODES } from '../lib/pose-error-codes';
 import { usePoseAuthState, type PoseAuthState } from '../lib/pose-auth-state';
 import { isUnsupportedMultiPersonPrompt } from './pose-prompt-hint';
 import { poseCropStyle, poseImageStyle, type PoseCrop } from './pose-sheet';
@@ -26,7 +27,10 @@ const SUBMIT_TIMEOUT_MS = 90_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 /** Display fallback only; the server always reports the authoritative remaining count. */
 const POSE_TRIAL_LIMIT = 3;
+const QUOTA_REFRESH_COOLDOWN_MS = 5_000;
 const DOWNLOAD_FALLBACK_NOTICE_MS = 60_000;
+const TRIAL_NON_COST_FAILURE_SET: ReadonlySet<string> = new Set(POSE_TRIAL_NON_COST_FAILURE_CODES);
+const currentUtcDay = () => new Date().toISOString().slice(0, 10);
 export const isPoseJobPending = (status: string) => status !== 'succeeded' && status !== 'failed';
 export const shouldPollPoseJob = (status: string) => isPoseJobPending(status) && status !== 'input_required' && status !== 'needs_attention';
 export function poseResultUrl(mode: PoseApiMode, id: string, resultUrl?: string): string | null {
@@ -151,7 +155,13 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
    *  shows beside that job's result once it reaches a terminal status — not while queued,
    *  so it neither vanishes mid-generation nor flashes before the result exists. */
   const [trialExhaustedForJob, setTrialExhaustedForJob] = useState<string | null>(null);
+  const [checkingQuota, setCheckingQuota] = useState(false);
   const offerShownReported = useRef(false);
+  const quotaRequestId = useRef(0);
+  const quotaController = useRef<AbortController | null>(null);
+  const quotaInFlight = useRef(false);
+  const lastQuotaFetchAt = useRef(0);
+  const quotaFetchedUtcDay = useRef<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadFallback, setDownloadFallback] = useState(false);
   const [pendingRecovery, setPendingRecovery] = useState(false);
@@ -257,7 +267,10 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
     if (job?.status !== 'failed' || terminalFailure.current === job.id) return;
     terminalFailure.current = job.id;
     trackPoseEvent('pose_failed_terminal', job.errorCode ? { error_code: normalizePoseErrorCode(job.errorCode) } : undefined);
-  }, [job]);
+    if (apiMode === 'remote' && job.errorCode && TRIAL_NON_COST_FAILURE_SET.has(job.errorCode)) {
+      void refreshQuotaRef.current({ ignoreCooldown: true, supersede: true });
+    }
+  }, [apiMode, job]);
   const needsAttentionReported = useRef<string | null>(null);
   useEffect(() => {
     if (job?.status !== 'needs_attention' || needsAttentionReported.current === job.id) return;
@@ -274,28 +287,123 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
     }
   }, [hasResult, job]);
   // The exhausted-trial card is tied to the exact job whose acceptance reported
-  // remaining = 0 and only appears once that job reaches a terminal status.
-  const trialExhausted = !!job && apiMode === 'remote' && trialExhaustedForJob !== null && trialExhaustedForJob === job.id && !isPoseJobPending(job.status);
+  // remaining = 0 and only appears once that job reaches a terminal status that did
+  // not release the guest trial slot back (pre-submit zero-cost failures release it).
+  const jobReleasedTrialSlot = job?.status === 'failed' && !!job.errorCode && TRIAL_NON_COST_FAILURE_SET.has(job.errorCode);
+  const trialExhausted = !!job && apiMode === 'remote' && trialExhaustedForJob !== null && trialExhaustedForJob === job.id && !isPoseJobPending(job.status) && !jobReleasedTrialSlot;
   // Report the offer when the card actually becomes visible, not when the third
   // request is accepted; this keeps one exhausted transition to exactly one event.
   useEffect(() => {
     if (trialExhausted && !offerShownReported.current) { offerShownReported.current = true; trackPoseEvent('pose_credit_offer_shown'); }
   }, [trialExhausted]);
+
+  const quotaStateRef = useRef({ isExhausted: false, isActiveJob: false });
+  quotaStateRef.current = {
+    isExhausted: (trialQuota !== null && trialQuota.remaining <= 0) || creditOffer === 'trial_limit_reached' || trialExhaustedForJob !== null,
+    isActiveJob: submitting || recovering || (!!job && shouldPollPoseJob(job.status)),
+  };
+
+  function invalidateQuotaRequest() {
+    quotaRequestId.current += 1;
+    if (quotaController.current) {
+      quotaController.current.abort();
+      activeRequests.current.delete(quotaController.current);
+      quotaController.current = null;
+    }
+    quotaInFlight.current = false;
+    if (mounted.current) setCheckingQuota(false);
+  }
+
+  function applyTrialQuota(remaining: number, dailyOwnerLimit?: number, options?: { clearExhausted?: boolean }) {
+    const limit = typeof dailyOwnerLimit === 'number' && dailyOwnerLimit >= 1 ? dailyOwnerLimit : POSE_TRIAL_LIMIT;
+    quotaFetchedUtcDay.current = currentUtcDay();
+    setTrialQuota({ remaining, limit });
+    if (options?.clearExhausted && remaining > 0) {
+      setCreditOffer((current) => (current === 'trial_limit_reached' ? null : current));
+      setOfferReason(null);
+      setTrialExhaustedForJob(null);
+      offerShownReported.current = false;
+    }
+  }
+
+  async function refreshQuota(options?: { ignoreCooldown?: boolean; supersede?: boolean; manual?: boolean }): Promise<void> {
+    if (apiMode !== 'remote' || !mounted.current) return;
+    const ignoreCooldown = options?.ignoreCooldown === true;
+    const supersede = options?.supersede === true;
+    const manual = options?.manual === true;
+    if (!manual && !supersede && quotaStateRef.current.isActiveJob) return;
+    if (quotaInFlight.current && !supersede) return;
+    const now = Date.now();
+    if (!ignoreCooldown && now - lastQuotaFetchAt.current < QUOTA_REFRESH_COOLDOWN_MS) return;
+    if (quotaController.current) {
+      quotaController.current.abort();
+      activeRequests.current.delete(quotaController.current);
+      quotaController.current = null;
+    }
+    const requestId = ++quotaRequestId.current;
+    const controller = new AbortController();
+    quotaController.current = controller;
+    quotaInFlight.current = true;
+    lastQuotaFetchAt.current = now;
+    activeRequests.current.add(controller);
+    if (manual) setCheckingQuota(true);
+    try {
+      const response = await api.quota(controller.signal);
+      if (!response?.ok || !mounted.current || controller.signal.aborted || requestId !== quotaRequestId.current) return;
+      const body = (await response.json()) as { remaining?: number; dailyOwnerLimit?: number };
+      if (!mounted.current || controller.signal.aborted || requestId !== quotaRequestId.current || typeof body.remaining !== 'number') return;
+      applyTrialQuota(body.remaining, body.dailyOwnerLimit, { clearExhausted: true });
+    } catch {
+      /* Quota lookup must never interrupt the workspace. */
+    } finally {
+      activeRequests.current.delete(controller);
+      if (quotaController.current === controller) {
+        quotaController.current = null;
+        quotaInFlight.current = false;
+      }
+      if (manual && mounted.current && requestId === quotaRequestId.current) setCheckingQuota(false);
+    }
+  }
+
+  const refreshQuotaRef = useRef(refreshQuota);
+  refreshQuotaRef.current = refreshQuota;
+
   useEffect(() => {
     // Returning visitors should see their remaining trial count before the first
     // submission. A missing session (401), a failed lookup, or an aborted request
     // must stay invisible: quota is an enhancement, never a blocker for the workspace.
     if (apiMode !== 'remote') return;
-    const controller = new AbortController();
-    activeRequests.current.add(controller);
-    void api.quota(controller.signal).then(async (response) => {
-      if (!response?.ok || !mounted.current || controller.signal.aborted) return;
-      const body = await response.json() as { remaining?: number; dailyOwnerLimit?: number };
-      if (!mounted.current || controller.signal.aborted || typeof body.remaining !== 'number') return;
-      setTrialQuota({ remaining: body.remaining, limit: typeof body.dailyOwnerLimit === 'number' && body.dailyOwnerLimit >= 1 ? body.dailyOwnerLimit : POSE_TRIAL_LIMIT });
-    }).catch(() => { /* Quota lookup must never interrupt the workspace. */ }).finally(() => { activeRequests.current.delete(controller); });
-    return () => { controller.abort(); activeRequests.current.delete(controller); };
-  }, [api, apiMode]);
+    void refreshQuotaRef.current({ ignoreCooldown: true, supersede: true });
+    return () => {
+      if (quotaController.current) {
+        quotaController.current.abort();
+        activeRequests.current.delete(quotaController.current);
+        quotaController.current = null;
+      }
+      quotaInFlight.current = false;
+    };
+  }, [apiMode]);
+
+  useEffect(() => {
+    if (apiMode !== 'remote') return;
+    const onReturn = () => {
+      if (!mounted.current || quotaStateRef.current.isActiveJob) return;
+      const utcRolledOver = quotaFetchedUtcDay.current !== null && currentUtcDay() !== quotaFetchedUtcDay.current;
+      if (!quotaStateRef.current.isExhausted && !utcRolledOver) return;
+      void refreshQuotaRef.current({ ignoreCooldown: utcRolledOver });
+    };
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') onReturn();
+    };
+    const doc = typeof document !== 'undefined' ? document : undefined;
+    const win = typeof window !== 'undefined' ? window : undefined;
+    doc?.addEventListener?.('visibilitychange', onVisibilityChange);
+    win?.addEventListener?.('focus', onReturn);
+    return () => {
+      doc?.removeEventListener?.('visibilitychange', onVisibilityChange);
+      win?.removeEventListener?.('focus', onReturn);
+    };
+  }, [apiMode]);
   const selectedPose = choice;
   const hasPose = !!selectedPose || !!customPose?.ready;
   const photoPending = exampleLoading || !!photoCandidate || (!!photo && !photoReady);
@@ -535,8 +643,11 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
         if (!retrying) {
           const session = await withDeadline((signal) => api.startSession(signal), STATUS_TIMEOUT_MS);
           if (!session.ok) throw new Error('Could not start a generation session. Please try again later.');
-          const sessionBody = await session.json().catch(() => null) as { remaining?: number } | null;
-          if (sessionBody && typeof sessionBody.remaining === 'number') setTrialQuota({ remaining: sessionBody.remaining, limit: Math.max(1, POSE_TRIAL_LIMIT) });
+          const sessionBody = await session.json().catch(() => null) as { remaining?: number; dailyOwnerLimit?: number } | null;
+          if (sessionBody && typeof sessionBody.remaining === 'number') {
+            invalidateQuotaRequest();
+            applyTrialQuota(sessionBody.remaining, sessionBody.dailyOwnerLimit);
+          }
           key = crypto.randomUUID();
           if (!storeLocalTask(apiMode, { key })) throw new Error('Browser session storage is unavailable; generation cannot be resumed safely.');
         }
@@ -573,9 +684,14 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
           if (apiMode === 'remote' && !retrying && ((response.status === 429 && data.status === 'trial_limit_reached') || (response.status === 402 && data.status === 'credits_required'))) {
             setCreditOffer(response.status === 429 ? 'trial_limit_reached' : 'credits_required');
             setOfferReason(data.reason === 'ip_limit' || data.reason === 'site_limit' ? data.reason : 'owner_limit');
-            if (typeof data.remaining === 'number') setTrialQuota({ remaining: data.remaining, limit: Math.max(1, POSE_TRIAL_LIMIT) });
+            invalidateQuotaRequest();
+            if (typeof data.remaining === 'number') applyTrialQuota(data.remaining);
+            else if (response.status === 429) quotaFetchedUtcDay.current = currentUtcDay();
             showCreditOffer();
             return;
+          }
+          if (apiMode === 'remote' && !retrying && !response.ok && (data.status === POSE_ERROR_CODES.INPUT_STORAGE_FAILED || (typeof data.status === 'string' && TRIAL_NON_COST_FAILURE_SET.has(data.status)))) {
+            void refreshQuota({ ignoreCooldown: true, supersede: true });
           }
           if (retrying && !response.ok && response.status >= 400 && response.status < 500) {
             setJobError(response.status === 409 ? 'The input does not match the original request. Reselect the exact same files, pose and instructions, or contact support with the task ID.' : data.error || 'Could not resend the input. Please check it and try again.');
@@ -590,9 +706,10 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
         offerShownReported.current = false;
         setCreditOffer(null);
         setOfferReason(null);
+        invalidateQuotaRequest();
         if (apiMode === 'remote' && !retrying && data.billing === 'credits') { trackPoseEvent('pose_paid_generation_accepted'); setTrialQuota(null); setTrialExhaustedForJob(null); }
         else if (typeof data.remaining === 'number') {
-          setTrialQuota({ remaining: data.remaining, limit: Math.max(1, POSE_TRIAL_LIMIT) });
+          applyTrialQuota(data.remaining);
           setTrialExhaustedForJob(data.remaining <= 0 ? data.id : null);
         } else setTrialExhaustedForJob(null);
         setJob({ id: data.id, status: data.status === 'input_required' || data.status === 'needs_attention' ? data.status : 'queued' });
@@ -754,6 +871,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
         >{submitting || recovering ? 'Checking…' : pendingRecovery ? 'Check previous request' : inputRequired ? 'Resend original input' : blockedByJob ? 'Generating…' : paywallActive ? 'Get credits to continue' : `Generate ${mode}`} <span aria-hidden="true">↗</span></button>
         <p className="pg-preview__unavailable" id={`${id}-unavailable`}>{mode === 'video' ? 'Video generation is not available yet.' : apiMode === 'remote' ? 'Guests can request up to 3 free images per session each UTC day, subject to shared daily limits. Failed requests may count. Signed-in requests use one credit from a one-time pack, and if no credit is left they may still use the same guest trial.' : localReady ? `Local test: images are sent to Yir using ${modelLabel} when you generate. Maximum provider cost $0.30 per attempt.` : 'Generation is not available here. Your selections are a local preview.'}</p>
         {apiMode === 'remote' && mode === 'image' && ready && trialQuota && <p className="pg-preview__quota" role="status">{`${trialQuota.remaining} / ${trialQuota.limit} free generations left today`}</p>}
+        {apiMode === 'remote' && mode === 'image' && ready && !submitting && !recovering && !blockedByJob && !pendingRecovery && (trialDepletedForGuest || creditOffer === 'trial_limit_reached') && <button type="button" className="pg-preview__remove pg-preview__quota-refresh" disabled={checkingQuota} onClick={() => void refreshQuota({ ignoreCooldown: true, manual: true })}>{checkingQuota ? 'Checking daily quota…' : 'Check daily quota again'}</button>}
         {mode === 'image' && ready && !pendingRecovery && !originalForm && !hasPose && !brief.trim() && <p className="pg-preview__hint">Choose a pose or add instructions to continue.</p>}
         {pendingRecovery && <button className="pg-preview__remove pg-preview__recovery-dismiss" type="button" onClick={dismissRecovery}>Start a new request after checking</button>}
         {jobError && <p className="pg-preview__error" role="alert">{jobError}</p>}

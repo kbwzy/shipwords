@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { normalizePoseErrorCode, trackPoseEvent, trackPoseResultOnce } from '../src/lib/pose-analytics';
+import { ALLOWED_POSE_ERROR_CODES, normalizePoseErrorCode, trackPoseEvent, trackPoseResultOnce } from '../src/lib/pose-analytics';
+import { POSE_ERROR_CODES } from '../src/lib/pose-error-codes';
 
 describe('pose analytics', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -42,6 +43,45 @@ describe('pose analytics', () => {
     expect(normalizePoseErrorCode('01234567-89ab-4cde-8fab-0123456789ab')).toBe('other');
     expect(normalizePoseErrorCode('photo.png')).toBe('other');
     expect(normalizePoseErrorCode('https://aiposegallery.com/poses')).toBe('other');
+  });
+
+  it('uses a strict closed allowlist that rejects arbitrary snake_case PII and unlisted codes', () => {
+    const gtag = vi.fn();
+    vi.stubGlobal('window', { gtag });
+    for (const allowed of Object.values(POSE_ERROR_CODES)) {
+      expect(ALLOWED_POSE_ERROR_CODES.has(allowed)).toBe(true);
+      expect(normalizePoseErrorCode(allowed)).toBe(allowed);
+    }
+    const rejected = [
+      'jane_doe',
+      'private_prompt',
+      'my_secret_prompt',
+      'user_email_123',
+      'john_smith_photo',
+      'custom_error_code',
+      'workflow_retry_exhausted',
+      'workflow_poll_exhausted',
+      'result_expired',
+      'constructor',
+      '__proto__',
+      'toString',
+      '',
+      null,
+      undefined,
+      42,
+      { error: 'site_limit' },
+    ];
+    for (const value of rejected) {
+      expect(normalizePoseErrorCode(value)).toBe('other');
+    }
+    trackPoseEvent('pose_request_4xx', { status_code: 429, error_code: 'jane_doe', auth_state: 'guest' });
+    trackPoseEvent('pose_request_5xx', { status_code: 503, error_code: 'private_prompt', auth_state: 'guest' });
+    trackPoseEvent('pose_failed_terminal', { error_code: 'my_secret_prompt' });
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'pose_request_4xx', { status_code: 429, error_code: 'other', auth_state: 'guest' }],
+      ['event', 'pose_request_5xx', { status_code: 503, error_code: 'other', auth_state: 'guest' }],
+      ['event', 'pose_failed_terminal', { error_code: 'other' }],
+    ]);
   });
 
   it('does not interrupt the visitor when analytics is absent or fails', () => {

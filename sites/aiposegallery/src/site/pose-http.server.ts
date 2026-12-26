@@ -1,3 +1,4 @@
+import { POSE_ERROR_CODES, POSE_JOB_ERROR_CODES } from '../lib/pose-error-codes.ts';
 import {
   poseIpPrefixHash,
   poseTrialQuota,
@@ -62,22 +63,7 @@ async function visibleStatus(env: PoseHttpEnv, job: Pick<Job, 'id' | 'status'>):
   return job.status;
 }
 
-const KNOWN_POSE_ERROR_CODES = new Set([
-  'multi_person_prompt_blocked',
-  'prompt_blocked',
-  'prompt_review_required',
-  'prompt_screening_unavailable',
-  'quote_unavailable_or_over_budget',
-  'quote_expired_or_invalid',
-  'workflow_pre_submit_failed',
-  'insufficient_credits',
-  'workflow_dispatch_failed',
-  'abandoned_before_dispatch',
-  'upstream_content_rejected',
-  'upstream_failed',
-  'upstream_cancelled',
-  'submit_outcome_unknown',
-]);
+const KNOWN_POSE_ERROR_CODES = new Set<string>(POSE_JOB_ERROR_CODES);
 
 function safePoseErrorCode(errorCode: Job['error_code']): string | undefined {
   return errorCode && KNOWN_POSE_ERROR_CODES.has(errorCode) ? errorCode : undefined;
@@ -85,31 +71,31 @@ function safePoseErrorCode(errorCode: Job['error_code']): string | undefined {
 
 function poseFailureMessage(errorCode: Job['error_code']): string {
   switch (errorCode) {
-    case 'multi_person_prompt_blocked':
+    case POSE_ERROR_CODES.MULTI_PERSON_PROMPT_BLOCKED:
       return 'This request was blocked before generation. Use one person per image, then make a new request. It is a new billed request.';
-    case 'prompt_blocked':
+    case POSE_ERROR_CODES.PROMPT_BLOCKED:
       return 'This request was blocked before generation. Adjust the prompt or image, then make a new request. It is a new billed request.';
-    case 'prompt_review_required':
+    case POSE_ERROR_CODES.PROMPT_REVIEW_REQUIRED:
       return 'This request needs review before generation. Adjust the prompt or image, or contact support. It was not sent to the image model.';
-    case 'prompt_screening_unavailable':
+    case POSE_ERROR_CODES.PROMPT_SCREENING_UNAVAILABLE:
       return 'The safety check was unavailable, so this request was not sent to the image model. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.';
-    case 'quote_unavailable_or_over_budget':
-    case 'quote_expired_or_invalid':
-    case 'workflow_pre_submit_failed':
+    case POSE_ERROR_CODES.QUOTE_UNAVAILABLE_OR_OVER_BUDGET:
+    case POSE_ERROR_CODES.QUOTE_EXPIRED_OR_INVALID:
+    case POSE_ERROR_CODES.WORKFLOW_PRE_SUBMIT_FAILED:
       return 'This request stopped before generation because pricing or preparation failed. A paid request should be refunded automatically; contact support with the task ID if the credit does not return.';
-    case 'insufficient_credits':
+    case POSE_ERROR_CODES.INSUFFICIENT_CREDITS:
       return 'Not enough credits for this request. No credit was charged. Buy a pack from Pricing to continue.';
-    case 'workflow_dispatch_failed':
+    case POSE_ERROR_CODES.WORKFLOW_DISPATCH_FAILED:
       return 'This request could not be dispatched and was not sent to the image model. A paid request is refunded automatically; contact support with the task ID if the credit does not return.';
-    case 'abandoned_before_dispatch':
+    case POSE_ERROR_CODES.ABANDONED_BEFORE_DISPATCH:
       return 'This request stopped before generation and was not sent to the image model. No credit was charged. Please try again.';
-    case 'upstream_content_rejected':
+    case POSE_ERROR_CODES.UPSTREAM_CONTENT_REJECTED:
       return 'The image model rejected this request after submission. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.';
-    case 'upstream_failed':
+    case POSE_ERROR_CODES.UPSTREAM_FAILED:
       return 'The image model failed after this request was submitted. This attempt may use a credit or one guest trial request. Change the input before starting a new billed generation.';
-    case 'upstream_cancelled':
+    case POSE_ERROR_CODES.UPSTREAM_CANCELLED:
       return 'The image model cancelled this request after submission. This attempt may use a credit or one guest trial request. Check the task first; another generation will be billed separately.';
-    case 'submit_outcome_unknown':
+    case POSE_ERROR_CODES.SUBMIT_OUTCOME_UNKNOWN:
       return 'The request was submitted, but its outcome is uncertain. Do not start another generation yet. Check the task later; a new generation will be billed separately.';
     default:
       return 'Generation failed after submission or its outcome is uncertain. This attempt may use a credit. Check the task before starting a new billed generation.';

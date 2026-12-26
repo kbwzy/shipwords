@@ -158,6 +158,7 @@
 .pg-preview__references input[type=file]:focus-visible + .pg-preview__upload { outline: 2px solid #c47f2e; outline-offset: 3px; }
 .pg-preview__remove { margin-left: 10px; padding: 0; border: 0; background: transparent; color: #9a4a32; font: inherit; font-size: 11px; text-decoration: underline; }
 .pg-preview__recovery-dismiss { align-self: flex-start; margin: 12px 0 0; cursor: pointer; }
+.pg-preview__quota-refresh { align-self: flex-start; margin: 6px 0 0; cursor: pointer; }
 .pg-preview__privacy, .pg-preview__result, .pg-preview__error { margin: 16px 0 0; color: #6f6553; font-size: 11px; line-height: 1.55; }
 .pg-preview__error { color: #9a3f2f; }
 .pg-preview__quota { margin: 10px 0 0; color: #8a6a34; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
