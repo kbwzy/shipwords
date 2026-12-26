@@ -184,12 +184,29 @@ describe('pose recovery scheduling on D1', () => {
     expect((await schedule(workflow)).attempted).toBe(0);
   });
 
-  it('excludes preparing and quoted rows from automatic recovery', async () => {
+  it('recovers and refunds terminal exhausted preparing and quoted rows without upstream IDs', async () => {
     const preparing = await add('preparing', 'workflow_retry_exhausted');
     const quoted = await add('quoted', 'workflow_poll_exhausted');
-    expect((await schedule(deps())).attempted).toBe(0);
+    const unexhausted = await add('preparing', null);
+    for (const id of [preparing, quoted]) {
+      const user = `payer_${id}`;
+      await env.DB.prepare('UPDATE pose_requests SET user_id = ? WHERE id = ?').bind(user, id).run();
+      await grantCredits(createDb(env.DB), { userId: user, amount: 1, idemKey: `grant:${id}`, source: 'test' });
+      await poseLedger(env.DB).spend(user, `key_${id}`, id);
+    }
+    const ledger = poseLedger(env.DB);
+    const refund = (requestKey: string, taskId: string) => ledger.refund(requestKey, taskId);
+    workflowStatus = 'running';
+    expect((await schedule({ ...deps(), refund })).attempted).toBe(0);
+    workflowStatus = 'complete';
+    now += POSE_RECOVERY_MIN_COOLDOWN_MS;
+    expect((await schedule({ ...deps(), refund })).attempted).toBe(2);
     expect(polls).toEqual([]);
-    expect((await env.DB.prepare('SELECT count(*) AS n FROM pose_requests WHERE id IN (?, ?) AND error_code IS NOT NULL').bind(preparing, quoted).first<{n:number}>())?.n).toBe(2);
+    for (const id of [preparing, quoted]) {
+      expect(await env.DB.prepare('SELECT status, error_code FROM pose_requests WHERE id = ?').bind(id).first()).toEqual({ status: 'failed', error_code: 'workflow_pre_submit_failed' });
+      expect((await getBalance(createDb(env.DB), `payer_${id}`)).available).toBe(1);
+    }
+    expect(await env.DB.prepare('SELECT status, error_code FROM pose_requests WHERE id = ?').bind(unexhausted).first()).toEqual({ status: 'preparing', error_code: null });
   });
 
   it('keeps an uncertain failing invocation locked and continues other tasks within the batch', async () => {

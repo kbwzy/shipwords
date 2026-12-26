@@ -402,4 +402,42 @@ describe('Waffo sandbox billing', () => {
     expect(await applyPayment({ db, site, provider, log: () => {} }, fact)).toBe('unmapped');
     expect((await getBalance(db, userId)).available).toBe(0);
   });
+
+  it('queries Payment fields (not Order fields) in fetchPayment and retries webhooks on GraphQL errors', async () => {
+    const userId = `u_${crypto.randomUUID()}`;
+    const order = orderFixture(userId);
+    const payment = order.payments![0]!;
+    const queries: string[] = [];
+    let failGraphql = false;
+    const fetcher = async (target: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(typeof target === 'string' ? target : target instanceof URL ? target.href : target.url);
+      if (url.pathname === '/v1/graphql') {
+        const body = JSON.parse(init.body as string) as { query: string };
+        queries.push(body.query);
+        if (failGraphql) {
+          return json({ data: null, errors: [{ message: 'Cannot query field orderMerchantExternalId on type Payment' }] });
+        }
+        if (body.query.includes('payment(id')) return json({ data: { payment } });
+      }
+      throw new Error(`unexpected path ${url.pathname}`);
+    };
+    const provider = new WaffoProvider({ merchantId: 'MER_0123456789abcdefghijkl', privateKey: TEST_PRIVATE_KEY, environment: 'test', storeId: 'STO_0123456789abcdefghijkl', enabled: true, products: [product], fetcher });
+    const fact = await provider.fetchPayment(payment.id);
+    expect(fact?.paymentRef).toBe(payment.id);
+    const paymentQuery = queries[0]!;
+    expect(paymentQuery).toContain('onetimeOrder');
+    expect(paymentQuery).toContain('chargebacks');
+    expect(paymentQuery).not.toContain('payments {');
+    // Extract fields directly inside payment(id: $id) { ... } before onetimeOrder {
+    const beforeNestedOrder = paymentQuery.split('onetimeOrder')[0]!;
+    expect(beforeNestedOrder).not.toContain('orderMerchantExternalId');
+
+    failGraphql = true;
+    const eventId = `evt_gql_err_${crypto.randomUUID()}`;
+    await signedEvent({ id: eventId, eventId, eventType: 'dispute.created', mode: 'test', storeId: 'STO_0123456789abcdefghijkl', data: { dispute: { disputeId: 'DSP_1', paymentId: payment.id, orderId: 'ORD_1' } } }, async (request) => {
+      const response = await handleWebhook(deps(provider), request());
+      expect(response.status).toBe(500);
+    });
+    expect(await db.query.webhookEvents.findFirst({ where: and(eq(webhookEvents.provider, 'waffo'), eq(webhookEvents.eventId, eventId)) })).toBeUndefined();
+  });
 });

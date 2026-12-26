@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { admitPoseRequest, admitTrialPoseRequest, poseIpPrefixHash } from '../src/site/pose-admission.server';
+import { admitPaidPoseRequest, admitPoseRequest, admitTrialPoseRequest, poseIpPrefixHash, poseTrialQuota } from '../src/site/pose-admission.server';
 
 describe('pose admission in D1', () => {
   it('groups normalized prefixes with a secret and UTC day, without exposing an address', async () => {
@@ -101,5 +101,24 @@ describe('pose admission in D1', () => {
     const results=await Promise.all(Array.from({length:100},(_,i)=>admitTrialPoseRequest(env.DB,{ownerId,requestKey:`request-${String(i).padStart(8,'0')}`,inputDigest,nowMs,ipHash:'1'.repeat(64)})));
     expect(results.filter(result=>result.kind==='accepted')).toHaveLength(3);
     expect(results.filter(result=>result.kind==='limit')).toHaveLength(97);
+  });
+
+  it('isolates paid requests from guest trial site, owner, and IP quotas', async () => {
+    const nowMs=Date.UTC(2065, 5, 1), ownerId=`owner_${crypto.randomUUID()}`, ipHash='9'.repeat(64), inputDigest='f'.repeat(64);
+    const paid=await Promise.all(Array.from({length:30},(_,i)=>admitPaidPoseRequest(env.DB,{
+      ownerId: i < 4 ? ownerId : `paid_owner_${crypto.randomUUID()}`,
+      requestKey:`paid-request-${String(i).padStart(8,'0')}`,
+      inputDigest,
+      nowMs,
+      ipHash: i < 4 ? ipHash : i.toString(16).padStart(64,'0'),
+      userId:`payer_${i}`,
+    })));
+    expect(paid.every(result=>result.kind==='accepted')).toBe(true);
+    expect(await poseTrialQuota(env.DB,{ownerId,ipHash,nowMs})).toEqual({
+      siteRemaining: 30,
+      ownerRemaining: 3,
+      ipRemaining: 4,
+    });
+    expect((await admitTrialPoseRequest(env.DB,{ownerId,requestKey:'trial-after-paid-01',inputDigest,nowMs,ipHash})).kind).toBe('accepted');
   });
 });

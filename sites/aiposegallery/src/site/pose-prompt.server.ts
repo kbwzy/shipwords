@@ -27,13 +27,16 @@ const MULTI_PERSON_PATTERNS: readonly RegExp[] = [
   /\bromantic\b/i,
   /\bhold(?:ing)? hands with\b/i,
   /\bhand in hand\b/i,
-  /\b(?:stand|sit|walk|danc|lie|sleep|lay) together\b/i,
+  /\b(?:stand(?:ing)?|sit(?:ting)?|walk(?:ing)?|danc(?:e|ing)|lie|lying|sleep(?:ing)?|lay(?:ing)?) together\b/i,
 ];
 const SINGLE_PERSON_EXCEPTIONS: readonly RegExp[] = [
   /\bblow(?:ing)? a kiss\b/i,
 ];
 
 export function isUnsupportedMultiPersonPrompt(prompt: string): boolean {
-  if (SINGLE_PERSON_EXCEPTIONS.some((pattern) => pattern.test(prompt))) return false;
-  return MULTI_PERSON_PATTERNS.some((pattern) => pattern.test(prompt));
+  const scrubbed = SINGLE_PERSON_EXCEPTIONS.reduce(
+    (text, pattern) => text.replace(new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`), ' '),
+    prompt,
+  );
+  return MULTI_PERSON_PATTERNS.some((pattern) => pattern.test(scrubbed));
 }

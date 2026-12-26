@@ -136,8 +136,8 @@ async function poseQuota(request:Request,env:PoseHttpEnv):Promise<{remaining:num
 async function poseIpCappedRemaining(env:PoseHttpEnv,ipHash:string,nowMs:number):Promise<number> {
   const day=new Date(nowMs).toISOString().slice(0,10);
   const [ip,site]=await Promise.all([
-    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(ipHash,day).first<{count:number}>(),
-    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
+    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND ip_hash = ? AND day = ?').bind(ipHash,day).first<{count:number}>(),
+    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND day = ?').bind(day).first<{count:number}>(),
   ]);
   return Math.max(0,Math.min(POSE_TRIAL_LIMITS.dailyOwnerLimit,POSE_TRIAL_LIMITS.dailySiteLimit-(site?.count??0),POSE_TRIAL_LIMITS.dailyIpLimit-(ip?.count??0)));
 }

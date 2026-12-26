@@ -5,7 +5,8 @@ export const POSE_RECOVERY_MIN_COOLDOWN_MS = 5 * 60 * 1000;
 export const POSE_RECOVERY_LEASE_MS = 30 * 60 * 1000;
 const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 const MAX_BATCH = 10;
-const eligible = `(status IN ('submitted','result_pending') AND upstream_job_id IS NOT NULL AND upstream_job_id != '' AND (error_code IS NULL OR error_code IN ('workflow_poll_exhausted','workflow_retry_exhausted')))`;
+const eligible = `((status IN ('submitted','result_pending') AND upstream_job_id IS NOT NULL AND upstream_job_id != '' AND (error_code IS NULL OR error_code IN ('workflow_poll_exhausted','workflow_retry_exhausted')))
+  OR (status IN ('preparing','quoted') AND upstream_job_id IS NULL AND error_code IN ('workflow_retry_exhausted','workflow_poll_exhausted')))`;
 const refundable = `pose_requests.status = 'failed' AND pose_requests.upstream_job_id IS NULL
   AND pose_requests.error_code IN ('multi_person_prompt_blocked','prompt_screening_unavailable','prompt_blocked','prompt_review_required','quote_unavailable_or_over_budget','quote_expired_or_invalid','workflow_pre_submit_failed','workflow_dispatch_failed')
   AND EXISTS (SELECT 1 FROM credit_ledger l WHERE l.idem_key = 'spend:pose:task:' || pose_requests.id

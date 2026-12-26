@@ -59,12 +59,13 @@ export async function admitPoseRequest(db: D1Database, input: {
   if (userId !== null && !/^[A-Za-z0-9_-]{4,128}$/.test(userId)) throw new Error('Invalid pose admission user');
   if (!/^[A-Za-z0-9_:-]{1,160}$/.test(ownerId) || !/^[A-Za-z0-9_-]{8,128}$/.test(requestKey) || !/^[a-f0-9]{64}$/.test(inputDigest) || !/^[a-f0-9]{64}$/.test(ipHash) || !Number.isSafeInteger(nowMs) || nowMs < 0 || !Number.isFinite(new Date(nowMs).getTime()) || [dailySiteLimit,dailyOwnerLimit,dailyIpLimit].some(limit=>!Number.isSafeInteger(limit)||limit<0||limit>10000)) throw new Error('Invalid pose admission parameters');
   const day = new Date(nowMs).toISOString().slice(0, 10);
+  const scopeClause = userId === null ? 'user_id IS NULL AND ' : '';
   const id = crypto.randomUUID();
   const inserted = await db.prepare(`INSERT INTO pose_requests (id, owner_id, request_key, input_digest, day, status, created_at, ip_hash, user_id)
     SELECT ?, ?, ?, ?, ?, 'accepted', ?, ?, ?
-    WHERE (SELECT count(*) FROM pose_requests WHERE day = ?) < ?
-      AND (SELECT count(*) FROM pose_requests WHERE owner_id = ? AND day = ?) < ?
-      AND (SELECT count(*) FROM pose_requests WHERE ip_hash = ? AND day = ?) < ?
+    WHERE (SELECT count(*) FROM pose_requests WHERE ${scopeClause}day = ?) < ?
+      AND (SELECT count(*) FROM pose_requests WHERE ${scopeClause}owner_id = ? AND day = ?) < ?
+      AND (SELECT count(*) FROM pose_requests WHERE ${scopeClause}ip_hash = ? AND day = ?) < ?
     ON CONFLICT(owner_id, request_key) DO NOTHING
     RETURNING id, input_digest, status`).bind(id, ownerId, requestKey, inputDigest, day, nowMs, ipHash, userId, day, dailySiteLimit, ownerId, day, dailyOwnerLimit, ipHash, day, dailyIpLimit).first<AdmissionRow>();
   if (inserted) return { kind: 'accepted', id: inserted.id, status: inserted.status };
@@ -88,9 +89,9 @@ export async function poseTrialQuota(db: D1Database, input: {ownerId:string;ipHa
   const day = new Date(input.nowMs).toISOString().slice(0, 10);
   const remaining = (used: number, limit: number) => Math.max(0, limit - used);
   const [site, owner, ip] = await Promise.all([
-    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
-    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE owner_id = ? AND day = ?').bind(input.ownerId, day).first<{count:number}>(),
-    input.ipHash ? db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(input.ipHash, day).first<{count:number}>() : null,
+    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND day = ?').bind(day).first<{count:number}>(),
+    db.prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND owner_id = ? AND day = ?').bind(input.ownerId, day).first<{count:number}>(),
+    input.ipHash ? db.prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND ip_hash = ? AND day = ?').bind(input.ipHash, day).first<{count:number}>() : null,
   ]);
   return {
     siteRemaining: remaining(site?.count ?? 0, POSE_TRIAL_LIMITS.dailySiteLimit),
