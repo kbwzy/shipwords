@@ -5,6 +5,7 @@ import { POSES, POSE_CATEGORIES, posesInCategory } from '~/site/pose-library';
 import { MALE_POSE_REFERENCES, maleLibraryPoses } from '~/site/male-pose-references';
 import { UPPER_BODY_ORIGINALS } from '~/site/upper-body-originals';
 import { ACTION_ORIGINALS } from '~/site/action-originals';
+import { GUIDES } from '~/site/guides';
 
 const TOTAL_REFERENCE_COUNT = POSES.length + MALE_POSE_REFERENCES.length + UPPER_BODY_ORIGINALS.length + ACTION_ORIGINALS.length;
 
@@ -16,6 +17,9 @@ export const Route = createFileRoute('/llms.txt')({
     { title: 'Female pose references for drawing', path: '/female-pose-reference', description: 'A collection of AI-generated clothed adult-woman pose references grouped into seven drawing categories.' },
     { title: 'Male pose references for drawing', path: '/male-pose-reference', description: `${MALE_POSE_REFERENCES.length} AI-generated clothed male pose studies for drawing, with individual and ZIP downloads.` },
     { title: 'Gesture drawing practice', path: '/gesture-drawing', description: 'Practise with timed or untimed AI-generated pose references, or use your own images in the browser.' },
+    { title: 'Pricing', path: '/pricing', description: 'One-time credit packs for AI pose generation.' },
+    { title: 'Guides', path: '/guides/', description: 'Practical drawing and AI pose generation guides for artists.' },
+    ...GUIDES.map((guide) => ({ title: guide.title, path: guide.path, description: guide.description })),
     ...POSE_CATEGORIES.map((entry) => ({ title: entry.title, path: `/poses/category/${entry.slug}`, description: `${posesInCategory(entry.slug).length + maleLibraryPoses.filter((pose) => pose.movementCategory === entry.category).length + (entry.slug === 'upper-body' ? UPPER_BODY_ORIGINALS.length : 0) + (entry.slug === 'action' ? ACTION_ORIGINALS.length : 0)} studies. ${entry.shortDescription}` })),
     ...POSES.map((pose) => ({ title: pose.title, path: `/poses/${pose.slug}`, description: pose.summary })),
     { title: 'Acceptable use policy', path: '/acceptable-use', description: 'Content and conduct rules, including sexual content, violence, hate, CSAM, deepfakes and infringement.' },

@@ -135,3 +135,32 @@ it('deduplicates jobs, binds input and recovery to the signed owner, and treats 
   expect((await createPoseJob(make(ambiguousKey),deps)).status).toBe(202);
   expect(instances.size).toBe(2);
 });
+
+it('keeps idempotent retries working after a signed-in zero-credit user falls back to guest trial', async () => {
+  const origin='https://aiposegallery.example', cookieSecret='z'.repeat(48), ipHashSecret='q'.repeat(48);
+  const cookie=(await startPoseSession(new Request(origin,{method:'POST',headers:{origin}}),origin,cookieSecret)).headers.get('set-cookie')!.split(';')[0]!;
+  const workflow={async create(){},async get(){return {async status(){return {status:'queued'};}};}};
+  const deps={
+    db:env.DB,
+    bucket:env.TEST_MEDIA as R2Bucket,
+    workflow,
+    origin,
+    cookieSecret,
+    ipHashSecret,
+    authUser: async () => ({ id: 'user_zero_credits' }),
+    ledger: { spend: async () => 'insufficient' as const, refund: async () => {} },
+  };
+  const make=(key:string, prompt='single person standing')=>{
+    const form=new FormData();form.set('consent','yes');form.set('prompt',prompt);
+    return new Request(`${origin}/api/pose`,{method:'POST',headers:{origin,cookie,'idempotency-key':key,'cf-connecting-ip':'203.0.199.10'},body:form});
+  };
+  const key=`request_${crypto.randomUUID()}`;
+  const first=await createPoseJob(make(key),deps);
+  expect(first.status).toBe(202);
+  const firstBody=await first.json() as {id:string;billing:string};
+  expect(firstBody.billing).toBe('trial');
+  const retry=await createPoseJob(make(key),deps);
+  expect(retry.status).toBe(202);
+  expect(await retry.json()).toMatchObject({id:firstBody.id});
+  expect((await createPoseJob(make(key,'different prompt'),deps)).status).toBe(409);
+});

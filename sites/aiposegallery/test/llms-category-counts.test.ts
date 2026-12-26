@@ -7,6 +7,7 @@ import { POSES, POSE_CATEGORIES, posesInCategory } from '../src/site/pose-librar
 import { maleLibraryPoses } from '../src/site/male-pose-references';
 import { UPPER_BODY_ORIGINALS } from '../src/site/upper-body-originals';
 import { ACTION_ORIGINALS } from '../src/site/action-originals';
+import { GUIDES } from '../src/site/guides';
 
 describe('machine-readable collection counts', () => {
   it('distinguishes detail pages from additional images and matches each category', async () => {
@@ -19,6 +20,11 @@ describe('machine-readable collection counts', () => {
     for (const category of POSE_CATEGORIES) {
       const count = posesInCategory(category.slug).length + maleLibraryPoses.filter((pose) => pose.movementCategory === category.category).length + (category.slug === 'upper-body' ? UPPER_BODY_ORIGINALS.length : 0) + (category.slug === 'action' ? ACTION_ORIGINALS.length : 0);
       expect(text).toContain(`https://aiposegallery.com/poses/category/${category.slug}): ${count} studies.`);
+    }
+    expect(text).toContain('https://aiposegallery.com/pricing');
+    expect(text).toContain('https://aiposegallery.com/guides/');
+    for (const guide of GUIDES) {
+      expect(text).toContain(`https://aiposegallery.com${guide.path}`);
     }
   });
 });

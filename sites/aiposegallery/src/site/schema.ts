@@ -9,6 +9,8 @@ export const poseRequests = sqliteTable('pose_requests', {
   day: text('day').notNull(),
   // Nullable for rows created before the IP-prefix quota was introduced.
   ipHash: text('ip_hash'),
+  // Nullable for guest trial rows; set for credit-billed requests by a signed-in user.
+  userId: text('user_id'),
   status: text('status', { enum: ['accepted', 'preparing', 'quoted', 'submitting', 'submitted', 'result_pending', 'succeeded', 'failed', 'unknown'] }).notNull().default('accepted'),
   createdAt: integer('created_at').notNull(),
   upstreamJobId: text('upstream_job_id'),
@@ -20,6 +22,7 @@ export const poseRequests = sqliteTable('pose_requests', {
   index('pose_requests_day_idx').on(table.day),
   index('pose_requests_owner_day_idx').on(table.ownerId, table.day),
   index('pose_requests_ip_day_idx').on(table.ipHash, table.day),
+  index('pose_requests_user_day_idx').on(table.userId, table.day),
 ]);
 
 // Claims are leases: stale workers may still finish, so all completion writes are

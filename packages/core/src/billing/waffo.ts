@@ -111,13 +111,20 @@ interface WaffoOrder {
   payments: WaffoPayment[] | null;
 }
 
-/** Chargeback statuses are provider strings; map conservatively to our dispute model. */
+/** Chargeback statuses are provider strings; evaluate each record and prefer lost > open > won. */
 function disputeFor(chargebacks: WaffoChargeback[] | null): PaymentFact['dispute'] {
   if (!chargebacks?.length) return null;
-  const status = chargebacks.map((item) => item.status.toLowerCase()).join(' ');
-  if (status.includes('won') || status.includes('reversed') || status.includes('accepted')) return 'won';
-  if (status.includes('lost') || status.includes('rejected') || status.includes('declined')) return 'lost';
-  return 'open';
+  let result: PaymentFact['dispute'] = null;
+  for (const item of chargebacks) {
+    const status = item.status.toLowerCase();
+    if (status.includes('lost') || status.includes('rejected') || status.includes('declined')) return 'lost';
+    if (status.includes('won') || status.includes('reversed')) {
+      if (result === null) result = 'won';
+      continue;
+    }
+    result = 'open';
+  }
+  return result;
 }
 
 function productIdFor(options: WaffoOptions, waffoProductId: string | null | undefined): string | null {

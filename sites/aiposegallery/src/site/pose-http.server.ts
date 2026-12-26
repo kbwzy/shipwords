@@ -92,7 +92,7 @@ export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Re
     return getPrivateImage(env.bucket,job.owner_id,job.output_key,download);
   }
   const status=await visibleStatus(env,job);
-  return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});
+  return json({id:job.id,status,createdAt:job.created_at,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});
 }
 
 /** Recent pose results for the signed-in user; anonymous callers see nothing. */
@@ -142,12 +142,12 @@ async function poseIpCappedRemaining(env:PoseHttpEnv,ipHash:string,nowMs:number)
   return Math.max(0,Math.min(POSE_TRIAL_LIMITS.dailyOwnerLimit,POSE_TRIAL_LIMITS.dailySiteLimit-(site?.count??0),POSE_TRIAL_LIMITS.dailyIpLimit-(ip?.count??0)));
 }
 
-/** GET /api/pose/quota: the remaining trial count for this session, or 401 without a session. */
+/** GET /api/pose/quota: remaining trial allowance without throwing 401 for first-time visitors. */
 async function poseQuotaResponse(request:Request,env:PoseHttpEnv):Promise<Response> {
-  if(!await poseSessionOwner(request,env.cookieSecret))return json({error:'Start a session before checking quota.'},401);
+  const hasSession=Boolean(await poseSessionOwner(request,env.cookieSecret));
   const quota=await poseQuota(request,env);
   if(!quota)return json({error:'Generation is temporarily unavailable.'},503);
-  return json({remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit});
+  return json({hasSession,remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit});
 }
 
 /** POST /api/pose/session now also returns the same remaining count with the fresh cookie. */

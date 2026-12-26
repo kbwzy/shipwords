@@ -110,9 +110,16 @@ function usePoseResults(): PoseResult[] | null {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const upsert = useRef((job: PoseResult) => {
-    setJobs((list) =>
-      list ? [job, ...list.filter((item) => item.id !== job.id)].sort((a, b) => b.createdAt - a.createdAt) : list,
-    );
+    setJobs((list) => {
+      if (!list) return list;
+      const previous = list.find((item) => item.id === job.id);
+      const merged: PoseResult = {
+        ...previous,
+        ...job,
+        createdAt: Number.isFinite(job.createdAt) ? job.createdAt : (previous?.createdAt ?? Date.now()),
+      };
+      return [merged, ...list.filter((item) => item.id !== job.id)].sort((a, b) => b.createdAt - a.createdAt);
+    });
   });
 
   useEffect(() => {
@@ -241,14 +248,19 @@ export function AccountPanel({
             {data.orders.map((order) => (
               <li key={order.id}>
                 {date(order.createdAt)} · {productName(order.productId)} ·{' '}
-                {money(order.amountPaid, order.currency)} · {orderStatus(order)} ·{' '}
-                <a
-                  href={`/api/billing/receipt?order=${encodeURIComponent(order.id)}`}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {m.common_account_receipt()}
-                </a>
+                {money(order.amountPaid, order.currency)} · {orderStatus(order)}
+                {data.receiptsSupported && (
+                  <>
+                    {' '}·{' '}
+                    <a
+                      href={`/api/billing/receipt?order=${encodeURIComponent(order.id)}`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      {m.common_account_receipt()}
+                    </a>
+                  </>
+                )}
               </li>
             ))}
           </ul>

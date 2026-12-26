@@ -50,7 +50,13 @@ export async function createPoseJob(request:Request,deps:Dependencies):Promise<R
       return json({error:'The daily trial limit has been reached.',status:'trial_limit_reached',
         reason:quota.siteRemaining===0?'site_limit':quota.ipRemaining===0?'ip_limit':'owner_limit',remaining:0},429);
     }
-    if(admitted.kind==='conflict')return json({error:'This request key was already used for different input or identity.'},409);
+    if(admitted.kind==='conflict') {
+      if(paid) {
+        const fallback=await deps.db.prepare('SELECT id, input_digest, status FROM pose_requests WHERE owner_id = ? AND request_key = ? AND user_id IS NULL').bind(guestOwnerId,requestKey).first<{id:string;input_digest:string;status:string}>();
+        if(fallback && fallback.input_digest===inputDigest)return json({id:fallback.id,status:fallback.status},202);
+      }
+      return json({error:'This request key was already used for different input or identity.'},409);
+    }
     if(admitted.status!=='accepted')return json({id:admitted.id,status:admitted.status},202);
     try {await storePoseTaskInput(deps.bucket,admitted.id,guestOwnerId,input);}
     catch {

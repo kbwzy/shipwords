@@ -148,7 +148,7 @@ it.each([
   await act(() => ageGate.props.onChange({ target: { checked: true } }));
   expect(JSON.stringify(app!.toJSON())).toContain('18+ confirmed');
   await act(() => app!.root.findAllByType('button')[1].props.onClick());
-  expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_15', '/?resume=1#tool');
+  expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_15', '/pose-generator#create');
 });
 
 it('measures checkout through the standard pricing dialog', async () => {

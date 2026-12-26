@@ -11,7 +11,7 @@ import site from '../../site.config';
 
 const OPEN_EVENT = 'site:pricing';
 /** Default checkout destination for the site's existing buy buttons. */
-export const RESUME_PATH = '/?resume=1#tool';
+export const RESUME_PATH = '/pose-generator#create';
 
 type PricingOptions = { poseId?: string };
 

@@ -440,4 +440,26 @@ describe('Waffo sandbox billing', () => {
     });
     expect(await db.query.webhookEvents.findFirst({ where: and(eq(webhookEvents.provider, 'waffo'), eq(webhookEvents.eventId, eventId)) })).toBeUndefined();
   });
+
+  it('maps accepted chargebacks to open (not won) and prefers lost > open > won', async () => {
+    const userId = `u_${crypto.randomUUID()}`;
+    const order = orderFixture(userId);
+    const payment = order.payments![0]!;
+    const provider = new WaffoProvider({ merchantId: 'MER_0123456789abcdefghijkl', privateKey: TEST_PRIVATE_KEY, environment: 'test', storeId: 'STO_0123456789abcdefghijkl', enabled: true, products: [product], fetcher: waffoFetcher(order) });
+
+    payment.chargebacks = [{ id: 'CHB_acc', status: 'accepted', amount: { amount: '4.99', currency: 'USD' } }];
+    expect((await provider.fetchPayment(payment.id))?.dispute).toBe('open');
+
+    payment.chargebacks = [
+      { id: 'CHB_won', status: 'won', amount: { amount: '4.99', currency: 'USD' } },
+      { id: 'CHB_open', status: 'under_review', amount: { amount: '4.99', currency: 'USD' } },
+    ];
+    expect((await provider.fetchPayment(payment.id))?.dispute).toBe('open');
+
+    payment.chargebacks = [
+      { id: 'CHB_won', status: 'won', amount: { amount: '4.99', currency: 'USD' } },
+      { id: 'CHB_lost', status: 'lost', amount: { amount: '4.99', currency: 'USD' } },
+    ];
+    expect((await provider.fetchPayment(payment.id))?.dispute).toBe('lost');
+  });
 });

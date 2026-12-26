@@ -39,3 +39,5 @@ jobs:
       - run: pnpm --filter @shipwords/jobs check
 
       - run: pnpm --filter ./templates/ai-site check
+
+      - run: pnpm --filter ./sites/aiposegallery typecheck

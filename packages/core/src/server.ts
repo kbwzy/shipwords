@@ -144,7 +144,13 @@ export function createCore(
           activeSubscription(db, user.id),
           recentOrders(db, user.id),
         ]);
-        return json({ user, balance, subscription, orders });
+        return json({
+          user,
+          balance,
+          subscription,
+          orders,
+          receiptsSupported: Boolean(billing.provider.receiptUrl),
+        });
       },
     },
 

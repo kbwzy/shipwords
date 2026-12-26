@@ -23,7 +23,7 @@ it('only exposes status and private result to the owner of an admitted task',asy
   const output=await putPrivateImage(deps.bucket,owner!,'result',png,'image/png');
   await deps.db.prepare("UPDATE pose_requests SET status='succeeded', output_key=? WHERE id=?").bind(output,id).run();
   const status=await get('',cookie);
-  expect(await status.json()).toMatchObject({id,status:'succeeded',resultUrl:`/api/pose/jobs/${id}/result`});
+  expect(await status.json()).toMatchObject({id,status:'succeeded',createdAt:expect.any(Number),resultUrl:`/api/pose/jobs/${id}/result`});
   const image=await get('/result',cookie);
   expect(image.status).toBe(200);
   expect(image.headers.get('cache-control')).toBe('private, no-store');
@@ -198,7 +198,7 @@ it.each([
     .bind(id, `guest_${id}`, userId, `request_${id}`, 'digest', '2026-12-09', createdAt, errorCode).run();
 
   const details = await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}`), deps);
-  expect(await details.json()).toEqual({ id, status: 'failed', error });
+  expect(await details.json()).toEqual({ id, status: 'failed', createdAt, error });
   const history = await handlePoseHttp(new Request(`${origin}/api/pose/jobs`), deps);
   expect(await history.json()).toEqual({ jobs: [{ id, status: 'failed', createdAt, error }] });
 });
@@ -251,8 +251,10 @@ it('reports the server-computed trial quota on session and quota routes without 
   const otherBody=await other.json() as {remaining:number};
   expect(otherBody.remaining).toBeGreaterThan(0);
 
-  // Quota requires a session and a verifiable IP hash.
-  expect((await handlePoseHttp(new Request(`${origin}/api/pose/quota`),deps)).status).toBe(401);
+  // Quota returns 200 with IP-capped remaining for first-time visitors (no 401 noise), and 503 without IP secret.
+  const anonQuota=await handlePoseHttp(new Request(`${origin}/api/pose/quota`,{headers:{'cf-connecting-ip':'203.0.200.21'}}),deps);
+  expect(anonQuota.status).toBe(200);
+  expect(await anonQuota.json()).toMatchObject({hasSession:false,remaining:0});
   expect((await handlePoseHttp(new Request(`${origin}/api/pose/quota`,{headers:{cookie,'cf-connecting-ip':'203.0.200.21'}}),{...deps,ipHashSecret:undefined})).status).toBe(503);
 });
 

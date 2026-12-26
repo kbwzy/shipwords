@@ -9,14 +9,31 @@ import { posePathRedirect } from './site/pose-library';
 import { trailingSlashRedirect } from './site/guides';
 export { PoseWorkflow } from './site/pose-workflow.cloudflare';
 
+type PoseWorkerEnv = Env & {
+  POSE_STAGING?: string;
+  POSE_STAGE_TOKEN?: string;
+  POSE_TRIAL_ENABLED?: string;
+  POSE_ALLOWED_ORIGIN?: string;
+  POSE_MEDIA?: R2Bucket;
+  POSE_WORKFLOW?: PoseHttpEnv['workflow'];
+  POSE_RESULT_HOSTS?: string;
+  POSE_UPLOAD_HOSTS?: string;
+  POSE_IP_SECRET?: string;
+  YIR_API_KEY?: string;
+  GUEST_COOKIE_SECRET?: string;
+  WAFFO_MERCHANT_ID?: string;
+  WAFFO_PRIVATE_KEY?: string;
+  WAFFO_ENVIRONMENT?: string;
+};
+
 // The template's generic jobs/upload API stays closed; pose generation, billing
 // and auth are served from their own verified routes below.
 export default {
   async scheduled(_event, env) {
-    const pose=env as Env & {POSE_TRIAL_ENABLED?:string; POSE_MEDIA?:R2Bucket; POSE_WORKFLOW?:PoseHttpEnv['workflow']; POSE_RESULT_HOSTS?:string; POSE_UPLOAD_HOSTS?:string; WAFFO_MERCHANT_ID?:string; WAFFO_PRIVATE_KEY?:string; WAFFO_ENVIRONMENT?:string};
+    const pose = env as PoseWorkerEnv;
     if(!pose.DB)return;
     await schedulePoseRefunds(pose.DB);
-    if(pose.POSE_TRIAL_ENABLED!=='true'||!pose.POSE_MEDIA||!pose.POSE_WORKFLOW)return;
+    if(pose.POSE_TRIAL_ENABLED!=='true'||!pose.POSE_MEDIA||!pose.POSE_WORKFLOW||!pose.YIR_API_KEY)return;
     const deps=createPoseWorkflowDependencies({DB:pose.DB,POSE_MEDIA:pose.POSE_MEDIA,YIR_API_KEY:pose.YIR_API_KEY,POSE_RESULT_HOSTS:pose.POSE_RESULT_HOSTS??'',POSE_UPLOAD_HOSTS:pose.POSE_UPLOAD_HOSTS??'',WAFFO_MERCHANT_ID:pose.WAFFO_MERCHANT_ID,WAFFO_PRIVATE_KEY:pose.WAFFO_PRIVATE_KEY,WAFFO_ENVIRONMENT:pose.WAFFO_ENVIRONMENT},undefined,undefined,poseLedger(pose.DB).refund);
     await schedulePoseRecoveries(deps,{workflow:pose.POSE_WORKFLOW});
   },
@@ -35,7 +52,7 @@ export default {
     // Fail closed unless all bindings and a single explicit HTTPS origin are configured.
     // Activation is separate from deployment and requires the full workflow and data lifecycle.
     if (/^\/api\/pose(?:\/|$)/.test(pathname)) {
-      const pose = env as Env & {POSE_STAGING?:string; POSE_STAGE_TOKEN?:string; POSE_TRIAL_ENABLED?:string; POSE_ALLOWED_ORIGIN?:string; POSE_MEDIA?:R2Bucket; POSE_WORKFLOW?:PoseHttpEnv['workflow']; POSE_RESULT_HOSTS?:string; POSE_UPLOAD_HOSTS?:string; POSE_IP_SECRET?:string; WAFFO_MERCHANT_ID?:string; WAFFO_PRIVATE_KEY?:string; WAFFO_ENVIRONMENT?:string};
+      const pose = env as PoseWorkerEnv;
       if (pose.POSE_TRIAL_ENABLED !== 'true') return new Response('Not found', {status:404,headers:{'Cache-Control':'no-store'}});
       if (pose.POSE_STAGING === 'true') {
         const expected=pose.POSE_STAGE_TOKEN??'', supplied=request.headers.get('x-pose-stage-token')??'';
@@ -51,6 +68,7 @@ export default {
       } catch { return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}}); }
       if (url.origin!==allowedOrigin || !pose.DB || !pose.POSE_MEDIA || !pose.POSE_WORKFLOW || !pose.GUEST_COOKIE_SECRET || !pose.POSE_IP_SECRET || pose.POSE_IP_SECRET.length<32) return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
       if(request.method==='POST') {
+        if(!pose.YIR_API_KEY)return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
         try { createPoseWorkflowDependencies({DB:pose.DB,POSE_MEDIA:pose.POSE_MEDIA,YIR_API_KEY:pose.YIR_API_KEY,POSE_RESULT_HOSTS:pose.POSE_RESULT_HOSTS??'',POSE_UPLOAD_HOSTS:pose.POSE_UPLOAD_HOSTS??'',WAFFO_MERCHANT_ID:pose.WAFFO_MERCHANT_ID,WAFFO_PRIVATE_KEY:pose.WAFFO_PRIVATE_KEY,WAFFO_ENVIRONMENT:pose.WAFFO_ENVIRONMENT},undefined,undefined,poseLedger(pose.DB).refund); }
         catch { return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}}); }
       }
