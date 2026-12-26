@@ -57,9 +57,9 @@ export function targetRevoked(
 
 const MAX_ADJUST_ATTEMPTS = 8;
 
-/** Dispute status order: none < open < won/lost. */
+/** Dispute status tie-break order: none < open < won < lost. */
 function disputeRank(column: SQLWrapper) {
-  return sql`(case ${column} when 'won' then 2 when 'lost' then 2 when 'open' then 1 else 0 end)`;
+  return sql`(case ${column} when 'lost' then 3 when 'won' then 2 when 'open' then 1 else 0 end)`;
 }
 
 export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Promise<ReconcileOutcome> {
@@ -121,9 +121,12 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
         chargeRef: sql`coalesce(excluded.charge_ref, ${payments.chargeRef})`,
         amountRefunded: sql`max(excluded.amount_refunded, ${payments.amountRefunded})`,
         disputeStatus: sql`case
-          when (${payments.disputeStatus} = 'won' and excluded.dispute_status = 'open')
-            or (${payments.disputeStatus} = 'open' and excluded.dispute_status = 'won')
-          then case when excluded.fetched_at >= ${payments.fetchedAt} then excluded.dispute_status else ${payments.disputeStatus} end
+          when ${payments.disputeStatus} in ('open', 'won', 'lost') and excluded.dispute_status in ('open', 'won', 'lost')
+          then case
+            when excluded.fetched_at > ${payments.fetchedAt} then excluded.dispute_status
+            when excluded.fetched_at = ${payments.fetchedAt} and ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status
+            else ${payments.disputeStatus}
+          end
           when ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status
           else ${payments.disputeStatus}
         end`,

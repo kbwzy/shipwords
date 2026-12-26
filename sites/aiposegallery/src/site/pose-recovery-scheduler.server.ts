@@ -88,7 +88,8 @@ export async function schedulePoseRefunds(
  * must not be restarted while recovery is enabled: terminal status is checked per
  * attempt, but an administrator can otherwise restart it after that check.
  * Expired claims are safe to reclaim: recovery only reads a known upstream ID
- * and uses first-writer-wins storage. Accepted tasks require manual reconciliation.
+ * and uses first-writer-wins storage. Unmarked accepted tasks require manual reconciliation;
+ * exhausted accepted, preparing, and quoted tasks fail pre-submit for automatic refund.
  * Fenced writes cannot release a newer claim.
  */
 export async function schedulePoseRecoveries(

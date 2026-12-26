@@ -841,5 +841,15 @@ describe('Waffo sandbox billing', () => {
     const newerWon = { ...wonFact, dispute: 'won' as const, fetchedAt: t1 + 2000 };
     expect(await applyPayment(ctx, newerWon)).toBe('applied');
     expect((await getBalance(db, userId)).available).toBe(5);
+
+    // A stale won snapshot must NOT reverse a newer lost chargeback (nor equal-timestamp lost).
+    const lostFact = { ...wonFact, dispute: 'lost' as const, fetchedAt: t1 + 3000 };
+    expect(await applyPayment(ctx, lostFact)).toBe('applied');
+    expect((await getBalance(db, userId)).available).toBe(0);
+    expect(await applyPayment(ctx, newerWon)).toBe('applied');
+    expect((await getBalance(db, userId)).available).toBe(0);
+    const equalTimeWon = { ...wonFact, dispute: 'won' as const, fetchedAt: t1 + 3000 };
+    expect(await applyPayment(ctx, equalTimeWon)).toBe('applied');
+    expect((await getBalance(db, userId)).available).toBe(0);
   });
 });
