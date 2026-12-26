@@ -27,6 +27,7 @@ const SUBMIT_TIMEOUT_MS = 90_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 /** Display fallback only; the server always reports the authoritative remaining count. */
 const POSE_TRIAL_LIMIT = 3;
+const QUOTA_REQUEST_TIMEOUT_MS = 10_000;
 const QUOTA_REFRESH_COOLDOWN_MS = 5_000;
 const DOWNLOAD_FALLBACK_NOTICE_MS = 60_000;
 const TRIAL_NON_COST_FAILURE_SET: ReadonlySet<string> = new Set(POSE_TRIAL_NON_COST_FAILURE_CODES);
@@ -159,6 +160,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   const offerShownReported = useRef(false);
   const quotaRequestId = useRef(0);
   const quotaController = useRef<AbortController | null>(null);
+  const quotaTimeout = useRef<number | null>(null);
   const quotaInFlight = useRef(false);
   const lastQuotaFetchAt = useRef(0);
   const quotaFetchedUtcDay = useRef<string | null>(null);
@@ -303,13 +305,22 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
     isActiveJob: submitting || recovering || (!!job && shouldPollPoseJob(job.status)),
   };
 
+  function clearActiveQuotaRequest() {
+    if (quotaTimeout.current !== null) {
+      window.clearTimeout(quotaTimeout.current);
+      quotaTimeout.current = null;
+    }
+    if (quotaController.current) {
+      const previous = quotaController.current;
+      quotaController.current = null;
+      activeRequests.current.delete(previous);
+      previous.abort();
+    }
+  }
+
   function invalidateQuotaRequest() {
     quotaRequestId.current += 1;
-    if (quotaController.current) {
-      quotaController.current.abort();
-      activeRequests.current.delete(quotaController.current);
-      quotaController.current = null;
-    }
+    clearActiveQuotaRequest();
     quotaInFlight.current = false;
     if (mounted.current) setCheckingQuota(false);
   }
@@ -329,39 +340,62 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   async function refreshQuota(options?: { ignoreCooldown?: boolean; supersede?: boolean; manual?: boolean }): Promise<void> {
     if (apiMode !== 'remote' || !mounted.current) return;
     const ignoreCooldown = options?.ignoreCooldown === true;
-    const supersede = options?.supersede === true;
     const manual = options?.manual === true;
+    const supersede = options?.supersede === true || manual;
     if (!manual && !supersede && quotaStateRef.current.isActiveJob) return;
     if (quotaInFlight.current && !supersede) return;
     const now = Date.now();
     if (!ignoreCooldown && now - lastQuotaFetchAt.current < QUOTA_REFRESH_COOLDOWN_MS) return;
-    if (quotaController.current) {
-      quotaController.current.abort();
-      activeRequests.current.delete(quotaController.current);
-      quotaController.current = null;
-    }
+
     const requestId = ++quotaRequestId.current;
+    clearActiveQuotaRequest();
+
     const controller = new AbortController();
     quotaController.current = controller;
     quotaInFlight.current = true;
     lastQuotaFetchAt.current = now;
     activeRequests.current.add(controller);
-    if (manual) setCheckingQuota(true);
+    setCheckingQuota(manual);
+
+    let rejectAbort!: (reason?: unknown) => void;
+    const onAbort = () => rejectAbort(new Error('Quota request aborted.'));
+    const aborted = new Promise<never>((_, reject) => {
+      rejectAbort = reject;
+      if (controller.signal.aborted) {
+        onAbort();
+        return;
+      }
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+    });
+    aborted.catch(() => {});
+
+    const timeoutId = window.setTimeout(() => {
+      if (quotaTimeout.current === timeoutId) quotaTimeout.current = null;
+      controller.abort();
+    }, QUOTA_REQUEST_TIMEOUT_MS);
+    quotaTimeout.current = timeoutId;
+
     try {
-      const response = await api.quota(controller.signal);
+      const response = await Promise.race([api.quota(controller.signal), aborted]);
       if (!response?.ok || !mounted.current || controller.signal.aborted || requestId !== quotaRequestId.current) return;
-      const body = (await response.json()) as { remaining?: number; dailyOwnerLimit?: number };
-      if (!mounted.current || controller.signal.aborted || requestId !== quotaRequestId.current || typeof body.remaining !== 'number') return;
+      const body = (await Promise.race([
+        response.json() as Promise<{ remaining?: number; dailyOwnerLimit?: number }>,
+        aborted,
+      ])) as { remaining?: number; dailyOwnerLimit?: number } | null;
+      if (!mounted.current || controller.signal.aborted || requestId !== quotaRequestId.current || typeof body?.remaining !== 'number') return;
       applyTrialQuota(body.remaining, body.dailyOwnerLimit, { clearExhausted: true });
     } catch {
       /* Quota lookup must never interrupt the workspace. */
     } finally {
+      window.clearTimeout(timeoutId);
+      if (quotaTimeout.current === timeoutId) quotaTimeout.current = null;
+      controller.signal.removeEventListener('abort', onAbort);
       activeRequests.current.delete(controller);
-      if (quotaController.current === controller) {
-        quotaController.current = null;
+      if (requestId === quotaRequestId.current) {
+        if (quotaController.current === controller) quotaController.current = null;
         quotaInFlight.current = false;
+        if (mounted.current) setCheckingQuota(false);
       }
-      if (manual && mounted.current && requestId === quotaRequestId.current) setCheckingQuota(false);
     }
   }
 
@@ -375,10 +409,16 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
     if (apiMode !== 'remote') return;
     void refreshQuotaRef.current({ ignoreCooldown: true, supersede: true });
     return () => {
+      quotaRequestId.current += 1;
+      if (quotaTimeout.current !== null) {
+        window.clearTimeout(quotaTimeout.current);
+        quotaTimeout.current = null;
+      }
       if (quotaController.current) {
-        quotaController.current.abort();
-        activeRequests.current.delete(quotaController.current);
+        const previous = quotaController.current;
         quotaController.current = null;
+        activeRequests.current.delete(previous);
+        previous.abort();
       }
       quotaInFlight.current = false;
     };

@@ -801,4 +801,366 @@ describe('interrupted generation requests', () => {
     expect(primary.children.join('')).toContain('Generate image');
     expect(JSON.stringify(app.toJSON())).toContain('1 / 3 free generations left today');
   });
+
+  it('times out a hung quota fetch, cleans up the timer, re-enables manual refresh, and succeeds on retry', async () => {
+    const winEvents = new EventTarget();
+    const docEvents = new EventTarget();
+    const timers = new Map<number, { callback: () => void; delay: number }>();
+    let nextTimer = 0;
+    let quotaCalls = 0;
+    let hungSignal: AbortSignal | undefined;
+    let resolveHungFetch!: (response: Response) => void;
+    let nowMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    const storage = new Map<string, string>();
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    });
+    vi.stubGlobal('window', {
+      gtag: vi.fn(),
+      dispatchEvent: vi.fn(),
+      addEventListener: winEvents.addEventListener.bind(winEvents),
+      removeEventListener: winEvents.removeEventListener.bind(winEvents),
+      setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; },
+      clearTimeout: (key: number) => { timers.delete(key); },
+    });
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: docEvents.addEventListener.bind(docEvents),
+      removeEventListener: docEvents.removeEventListener.bind(docEvents),
+    });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== '/api/pose/quota') throw new Error(`Unexpected request: ${String(input)}`);
+      quotaCalls += 1;
+      if (quotaCalls === 1) {
+        return Promise.resolve(Response.json({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+      }
+      if (quotaCalls === 2) {
+        hungSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve) => { resolveHungFetch = resolve; });
+      }
+      return Promise.resolve(Response.json({ hasSession: true, remaining: 3, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+    }) as typeof fetch);
+
+    try {
+      await act(() => {
+        renderer = create(createElement(PoseGeneratorPreview, { choice: null, onChoose: () => {}, library: [], apiMode: 'remote' }));
+      });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      const app = renderer!;
+      expect(quotaCalls).toBe(1);
+      expect(timers.size).toBe(0);
+
+      const recheck = () => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__remove pg-preview__quota-refresh');
+      expect(recheck()).toHaveLength(1);
+      expect(recheck()[0]!.props.disabled).toBe(false);
+
+      // Start manual refresh whose fetch hangs.
+      await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(quotaCalls).toBe(2);
+      expect(recheck()[0]!.props.disabled).toBe(true);
+      expect(recheck()[0]!.children.join('')).toBe('Checking daily quota…');
+      expect(timers.size).toBe(1);
+      const timeoutEntry = [...timers].find(([, timer]) => timer.delay === 10_000);
+      expect(timeoutEntry).toBeDefined();
+
+      // Automatic focus/visibilitychange while a manual request is in flight must not stomp it.
+      nowMs += 6_000;
+      await act(async () => {
+        winEvents.dispatchEvent(new Event('focus'));
+        docEvents.dispatchEvent(new Event('visibilitychange'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(quotaCalls).toBe(2);
+      expect(hungSignal?.aborted).toBe(false);
+
+      // Timeout aborts the hung fetch, cleans up the timer, and re-enables the button.
+      timers.delete(timeoutEntry![0]);
+      await act(async () => { timeoutEntry![1].callback(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(hungSignal?.aborted).toBe(true);
+      expect(timers.size).toBe(0);
+      expect(recheck()).toHaveLength(1);
+      expect(recheck()[0]!.props.disabled).toBe(false);
+      expect(recheck()[0]!.children.join('')).toBe('Check daily quota again');
+
+      // Late resolution of the timed-out fetch must be ignored.
+      await act(async () => {
+        resolveHungFetch(Response.json({ hasSession: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(JSON.stringify(app.toJSON())).toContain('0 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Get credits to continue');
+
+      // Manual retry now starts cleanly and updates quota + CTA.
+      await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(quotaCalls).toBe(3);
+      expect(timers.size).toBe(0);
+      expect(recheck()).toHaveLength(0);
+      expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('times out a hung quota response.json() body read, cleans up the timer, re-enables manual refresh, and succeeds on retry', async () => {
+    const timers = new Map<number, { callback: () => void; delay: number }>();
+    let nextTimer = 0;
+    let quotaCalls = 0;
+    let hungSignal: AbortSignal | undefined;
+    let resolveHungJson!: (body: { hasSession: boolean; remaining: number; dailyOwnerLimit: number; dailySiteLimit: number }) => void;
+    const storage = new Map<string, string>();
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    });
+    vi.stubGlobal('window', {
+      gtag: vi.fn(),
+      dispatchEvent: vi.fn(),
+      setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; },
+      clearTimeout: (key: number) => { timers.delete(key); },
+    });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== '/api/pose/quota') throw new Error(`Unexpected request: ${String(input)}`);
+      quotaCalls += 1;
+      if (quotaCalls === 1) {
+        return Promise.resolve(Response.json({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+      }
+      if (quotaCalls === 2) {
+        hungSignal = init?.signal ?? undefined;
+        // HTTP 200 headers arrive immediately, but response.json() ignores signal and stalls.
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => new Promise((resolve) => { resolveHungJson = resolve; }),
+        } as Response);
+      }
+      return Promise.resolve(Response.json({ hasSession: true, remaining: 3, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+    }) as typeof fetch);
+
+    await act(() => {
+      renderer = create(createElement(PoseGeneratorPreview, { choice: null, onChoose: () => {}, library: [], apiMode: 'remote' }));
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const app = renderer!;
+    const recheck = () => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__remove pg-preview__quota-refresh');
+    expect(recheck()).toHaveLength(1);
+
+    await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(quotaCalls).toBe(2);
+    expect(recheck()[0]!.props.disabled).toBe(true);
+    const timeoutEntry = [...timers].find(([, timer]) => timer.delay === 10_000);
+    expect(timeoutEntry).toBeDefined();
+
+    timers.delete(timeoutEntry![0]);
+    await act(async () => { timeoutEntry![1].callback(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(hungSignal?.aborted).toBe(true);
+    expect(timers.size).toBe(0);
+    expect(recheck()[0]!.props.disabled).toBe(false);
+    expect(recheck()[0]!.children.join('')).toBe('Check daily quota again');
+
+    // Late resolution of the hung json() must not mutate quota or CTA.
+    await act(async () => {
+      resolveHungJson({ hasSession: true, remaining: 2, dailyOwnerLimit: 3, dailySiteLimit: 30 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(JSON.stringify(app.toJSON())).toContain('0 / 3 free generations left today');
+    expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Get credits to continue');
+
+    // Retry succeeds and resets CTA.
+    await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(quotaCalls).toBe(3);
+    expect(timers.size).toBe(0);
+    expect(recheck()).toHaveLength(0);
+    expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+    expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+  });
+
+  it('aborts a hung automatic focus/visibility quota request when manual Check daily quota again is clicked and ignores stale responses', async () => {
+    const winEvents = new EventTarget();
+    const docEvents = new EventTarget();
+    const timers = new Map<number, { callback: () => void; delay: number }>();
+    let nextTimer = 0;
+    let quotaCalls = 0;
+    let autoSignal: AbortSignal | undefined;
+    let resolveAutoFetch!: (response: Response) => void;
+    let manualSignal: AbortSignal | undefined;
+    let resolveManualFetch!: (response: Response) => void;
+    let nowMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    const storage = new Map<string, string>();
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    });
+    vi.stubGlobal('window', {
+      gtag: vi.fn(),
+      dispatchEvent: vi.fn(),
+      addEventListener: winEvents.addEventListener.bind(winEvents),
+      removeEventListener: winEvents.removeEventListener.bind(winEvents),
+      setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; },
+      clearTimeout: (key: number) => { timers.delete(key); },
+    });
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: docEvents.addEventListener.bind(docEvents),
+      removeEventListener: docEvents.removeEventListener.bind(docEvents),
+    });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== '/api/pose/quota') throw new Error(`Unexpected request: ${String(input)}`);
+      quotaCalls += 1;
+      if (quotaCalls === 1) {
+        return Promise.resolve(Response.json({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+      }
+      if (quotaCalls === 2) {
+        autoSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve) => { resolveAutoFetch = resolve; });
+      }
+      manualSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => { resolveManualFetch = resolve; });
+    }) as typeof fetch);
+
+    try {
+      await act(() => {
+        renderer = create(createElement(PoseGeneratorPreview, { choice: null, onChoose: () => {}, library: [], apiMode: 'remote' }));
+      });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      const app = renderer!;
+      const recheck = () => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__remove pg-preview__quota-refresh');
+      expect(quotaCalls).toBe(1);
+      expect(timers.size).toBe(0);
+
+      // Advance past cooldown and trigger an automatic focus refresh that hangs.
+      nowMs += 6_000;
+      await act(async () => {
+        winEvents.dispatchEvent(new Event('focus'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(quotaCalls).toBe(2);
+      expect(autoSignal?.aborted).toBe(false);
+      expect(timers.size).toBe(1);
+      const autoTimerKey = [...timers.keys()][0]!;
+      expect(recheck()).toHaveLength(1);
+      expect(recheck()[0]!.props.disabled).toBe(false);
+
+      // Clicking "Check daily quota again" supersedes and aborts the hung auto request immediately.
+      await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(autoSignal?.aborted).toBe(true);
+      expect(timers.has(autoTimerKey)).toBe(false);
+      expect(quotaCalls).toBe(3);
+      expect(manualSignal?.aborted).toBe(false);
+      expect(timers.size).toBe(1);
+      expect(recheck()[0]!.props.disabled).toBe(true);
+
+      // Manual request completes with remaining = 3 -> updates quota and resets CTA.
+      await act(async () => {
+        resolveManualFetch(Response.json({ hasSession: true, remaining: 3, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(timers.size).toBe(0);
+      expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+      expect(recheck()).toHaveLength(0);
+
+      // Stale response from the aborted automatic request arriving late must never overwrite newer quota/CTA.
+      await act(async () => {
+        resolveAutoFetch(Response.json({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+      expect(recheck()).toHaveLength(0);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('ignores a late stale response.json() from a superseded quota request after a newer response updates state', async () => {
+    const docEvents = new EventTarget();
+    const timers = new Map<number, { callback: () => void; delay: number }>();
+    let nextTimer = 0;
+    let quotaCalls = 0;
+    let staleSignal: AbortSignal | undefined;
+    let resolveStaleJson!: (body: { hasSession: boolean; remaining: number; dailyOwnerLimit: number; dailySiteLimit: number }) => void;
+    let nowMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    const storage = new Map<string, string>();
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    });
+    vi.stubGlobal('window', {
+      gtag: vi.fn(),
+      dispatchEvent: vi.fn(),
+      setTimeout: (callback: () => void, delay: number) => { const key = ++nextTimer; timers.set(key, { callback, delay }); return key; },
+      clearTimeout: (key: number) => { timers.delete(key); },
+    });
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: docEvents.addEventListener.bind(docEvents),
+      removeEventListener: docEvents.removeEventListener.bind(docEvents),
+    });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input !== '/api/pose/quota') throw new Error(`Unexpected request: ${String(input)}`);
+      quotaCalls += 1;
+      if (quotaCalls === 1) {
+        return Promise.resolve(Response.json({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+      }
+      if (quotaCalls === 2) {
+        staleSignal = init?.signal ?? undefined;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => new Promise((resolve) => { resolveStaleJson = resolve; }),
+        } as Response);
+      }
+      return Promise.resolve(Response.json({ hasSession: true, remaining: 3, dailyOwnerLimit: 3, dailySiteLimit: 30 }));
+    }) as typeof fetch);
+
+    try {
+      await act(() => {
+        renderer = create(createElement(PoseGeneratorPreview, { choice: null, onChoose: () => {}, library: [], apiMode: 'remote' }));
+      });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      const app = renderer!;
+      const recheck = () => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__remove pg-preview__quota-refresh');
+
+      // Automatic visibilitychange request stalls in response.json().
+      nowMs += 6_000;
+      await act(async () => {
+        docEvents.dispatchEvent(new Event('visibilitychange'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(quotaCalls).toBe(2);
+      expect(staleSignal?.aborted).toBe(false);
+
+      // Manual check supersedes it and resolves with remaining = 3.
+      await act(async () => { recheck()[0]!.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(staleSignal?.aborted).toBe(true);
+      expect(quotaCalls).toBe(3);
+      expect(timers.size).toBe(0);
+      expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+
+      // Late resolution of the superseded json() with remaining = 0 must not overwrite newer state.
+      await act(async () => {
+        resolveStaleJson({ hasSession: true, remaining: 0, dailyOwnerLimit: 3, dailySiteLimit: 30 });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(JSON.stringify(app.toJSON())).toContain('3 / 3 free generations left today');
+      expect(app.root.findByProps({ className: 'pg-preview__generate' }).children.join('')).toContain('Generate image');
+      expect(recheck()).toHaveLength(0);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });
