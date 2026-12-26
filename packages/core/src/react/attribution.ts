@@ -4,7 +4,8 @@
 
 const COOKIE = 'sh_attr';
 // Returning from checkout or our own pages is not a source.
-const NOT_A_SOURCE = /(^|\.)(stripe\.com|paypal\.com|creem\.io|lemonsqueezy\.com|paddle\.com|waffo\.ai|waffo\.com)$/;
+const NOT_A_SOURCE =
+  /(^|\.)(stripe\.com|paypal\.com|creem\.io|lemonsqueezy\.com|paddle\.com|waffo\.ai|waffo\.com)$/;
 
 export interface Touch {
   utm_source: string | null;

@@ -63,7 +63,8 @@ function disputeRank(column: SQLWrapper) {
 }
 
 export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Promise<ReconcileOutcome> {
-  if (!ctx.provider.enabled) throw new Error(`${ctx.provider.name} billing disabled: payment and refund evidence is unverified`);
+  if (!ctx.provider.enabled)
+    throw new Error(`${ctx.provider.name} billing disabled: payment and refund evidence is unverified`);
   if (!fact.paid) return 'ignored';
   const { db } = ctx;
   const where = and(eq(payments.provider, fact.provider), eq(payments.paymentRef, fact.paymentRef));
@@ -119,7 +120,7 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
       set: {
         chargeRef: sql`coalesce(excluded.charge_ref, ${payments.chargeRef})`,
         amountRefunded: sql`max(excluded.amount_refunded, ${payments.amountRefunded})`,
-        disputeStatus: sql`case when ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status else ${payments.disputeStatus} end`,
+        disputeStatus: sql`case when (${payments.disputeStatus} = 'won' and excluded.dispute_status = 'open' and excluded.fetched_at >= ${payments.fetchedAt}) or ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status else ${payments.disputeStatus} end`,
         fetchedAt: sql`max(excluded.fetched_at, ${payments.fetchedAt})`,
         updatedAt: Date.now(),
       },
@@ -282,7 +283,8 @@ export async function applySubscription(
   ctx: ReconcileContext,
   fact: SubscriptionFact,
 ): Promise<ReconcileOutcome> {
-  if (!ctx.provider.enabled) throw new Error(`${ctx.provider.name} billing disabled: subscription reconciliation is unverified`);
+  if (!ctx.provider.enabled)
+    throw new Error(`${ctx.provider.name} billing disabled: subscription reconciliation is unverified`);
   if (!fact.userId || !fact.productId) {
     ctx.log?.('subscription without our metadata', { subscriptionRef: fact.subscriptionRef });
     return 'unmapped';

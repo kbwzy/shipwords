@@ -22,8 +22,16 @@ describe('isUnsupportedMultiPersonPrompt', () => {
     expect(isUnsupportedMultiPersonPrompt('lying together')).toBe(true);
   });
 
+  it('blocks embracing, third-person verb forms, and multi-whitespace variants', () => {
+    expect(isUnsupportedMultiPersonPrompt('two figures embracing in soft light')).toBe(true);
+    expect(isUnsupportedMultiPersonPrompt('dance  together under warm lights')).toBe(true);
+    expect(isUnsupportedMultiPersonPrompt('two\npeople smiling')).toBe(true);
+    expect(isUnsupportedMultiPersonPrompt('dances together')).toBe(true);
+  });
+
   it('allows normal single-person poses', () => {
     expect(isUnsupportedMultiPersonPrompt('dynamic martial arts kick in studio lighting')).toBe(false);
     expect(isUnsupportedMultiPersonPrompt('sitting on a stool with crossed arms')).toBe(false);
+    expect(isUnsupportedMultiPersonPrompt('standing with feet together and hands together')).toBe(false);
   });
 });

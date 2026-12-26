@@ -1572,6 +1572,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -1644,6 +1651,14 @@
           "name": "pose_requests_ip_day_idx",
           "columns": [
             "ip_hash",
+            "day"
+          ],
+          "isUnique": false
+        },
+        "pose_requests_user_day_idx": {
+          "name": "pose_requests_user_day_idx",
+          "columns": [
+            "user_id",
             "day"
           ],
           "isUnique": false

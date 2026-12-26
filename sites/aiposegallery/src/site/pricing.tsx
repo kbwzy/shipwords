@@ -149,7 +149,12 @@ export function Plans({
 
   return (
     <>
-      {poseReturnPath && <p>Start with 5 image generations in the Starter pack. Checkout opens in a separate tab so you can keep working here.</p>}
+      {poseReturnPath && (
+        <p>
+          Start with 5 image generations in the Starter pack. Checkout opens in a separate tab so you can keep
+          working here.
+        </p>
+      )}
       <div className="plans">
         {site.products.map((product) => {
           const featured = product.id === 'pack_15';
@@ -162,7 +167,11 @@ export function Plans({
               <p className="price">{formatPrice(product)}</p>
               <p className="plan-unit">{formatUnitPrice(product)}</p>
               <p>{describe(product)}</p>
-              {starterEntry && <p className="plan-entry-note">Lowest-price entry pack — the one shown after your free generations.</p>}
+              {starterEntry && (
+                <p className="plan-entry-note">
+                  Lowest-price entry pack — the one shown after your free generations.
+                </p>
+              )}
               <button
                 type="button"
                 className="primary"
@@ -179,8 +188,19 @@ export function Plans({
           );
         })}
       </div>
-      {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
-      {checkoutLink && <p className="checkout-fallback" role="status"><strong>Your browser blocked the checkout window.</strong><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open secure checkout in a new tab →</a></p>}
+      {checkoutError && (
+        <p className="error" role="alert">
+          {checkoutError}
+        </p>
+      )}
+      {checkoutLink && (
+        <p className="checkout-fallback" role="status">
+          <strong>Your browser blocked the checkout window.</strong>
+          <a href={checkoutLink} target="_blank" rel="noopener noreferrer">
+            Open secure checkout in a new tab →
+          </a>
+        </p>
+      )}
       <p className="muted">
         {m.common_pay_fine()} {/* Opens in a new tab so the dialog and generator input are kept. */}
         <Link to="/refunds" target="_blank" rel="noopener">
@@ -222,7 +242,11 @@ export function PricingDialog() {
         ×
       </button>
       <h2 id="pricing-title">{m.common_pricing_dialog_title()}</h2>
-      <Plans key={poseReturnPath ?? 'dialog'} source={poseReturnPath ? 'pose_continuation' : 'dialog'} poseReturnPath={poseReturnPath} />
+      <Plans
+        key={poseReturnPath ?? 'dialog'}
+        source={poseReturnPath ? 'pose_continuation' : 'dialog'}
+        poseReturnPath={poseReturnPath}
+      />
     </dialog>
   );
 }

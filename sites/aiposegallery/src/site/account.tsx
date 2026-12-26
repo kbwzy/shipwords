@@ -54,7 +54,8 @@ type Order = NonNullable<ReturnType<typeof useAccount>['data']>['orders'][number
 function orderStatus(order: Order) {
   if (order.dispute === 'open') return m.common_account_status_disputed();
   if (order.dispute === 'lost') return m.common_account_status_charged_back();
-  if (order.amountPaid > 0 && order.amountRefunded >= order.amountPaid) return m.common_account_status_refunded();
+  if (order.amountPaid > 0 && order.amountRefunded >= order.amountPaid)
+    return m.common_account_status_refunded();
   if (order.amountRefunded > 0) {
     return m.common_account_status_partly_refunded({ amount: money(order.amountRefunded, order.currency) });
   }
@@ -68,7 +69,14 @@ type PoseResult = {
   resultUrl?: string;
 };
 
-const POSE_PENDING = new Set(['accepted', 'preparing', 'quoted', 'submitting', 'submitted', 'result_pending']);
+const POSE_PENDING = new Set([
+  'accepted',
+  'preparing',
+  'quoted',
+  'submitting',
+  'submitted',
+  'result_pending',
+]);
 const isPosePending = (status: string) => POSE_PENDING.has(status);
 
 /** Recent pose results for the signed-in user; running jobs keep polling and become links when done. */
@@ -251,7 +259,8 @@ export function AccountPanel({
                 {money(order.amountPaid, order.currency)} · {orderStatus(order)}
                 {data.receiptsSupported && (
                   <>
-                    {' '}·{' '}
+                    {' '}
+                    ·{' '}
                     <a
                       href={`/api/billing/receipt?order=${encodeURIComponent(order.id)}`}
                       target="_blank"
