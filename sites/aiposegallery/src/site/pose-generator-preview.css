@@ -89,6 +89,7 @@
 .pg-preview textarea { width: 100%; min-height: 126px; padding: 14px; resize: vertical; border: 1px solid #d9d1bd; border-radius: 3px; background: #faf6ec; color: #201812; font: inherit; font-size: 13px; line-height: 1.55; }
 .pg-preview textarea::placeholder { color: #8a8271; }
 .pg-preview__hint { margin: 12px 0; color: #6f6553; font-size: 12px; line-height: 1.5; }
+.pg-preview__multi-person-hint { margin: 8px 0 0; padding: 8px 10px; border-left: 2px solid #c47f2e; border-radius: 2px; background: #f7ecd4; color: #7c4c12; font-size: 11px; line-height: 1.5; }
 .pg-preview__presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
 .pg-preview__presets button { min-height: 36px; padding: 8px 11px; border: 1px solid #cfc6ad; border-radius: 999px; background: transparent; color: #4f4636; font: inherit; font-size: 11px; cursor: pointer; }
 .pg-preview__presets button span { margin-left: 5px; }

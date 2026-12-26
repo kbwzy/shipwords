@@ -1,5 +1,7 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type Ref } from 'react';
-import { trackPoseEvent, trackPoseResultOnce } from '../lib/pose-analytics';
+import { normalizePoseErrorCode, trackPoseEvent, trackPoseResultOnce, type PoseEventAuthState } from '../lib/pose-analytics';
+import { usePoseAuthState, type PoseAuthState } from '../lib/pose-auth-state';
+import { isUnsupportedMultiPersonPrompt } from './pose-prompt-hint';
 import { poseCropStyle, poseImageStyle, type PoseCrop } from './pose-sheet';
 import { filterGeneratorPoses } from './pose-generator-search';
 import { formatPrice, formatUnitPrice, openPricing } from './pricing';
@@ -15,7 +17,7 @@ const QUICK_POSES = [
   { id: 'chair-upright', label: 'Sitting' },
   { id: 'walking', label: 'Walking' },
 ] as const;
-type LocalJob = { id: string; status: string; error?: string; resultUrl?: string };
+type LocalJob = { id: string; status: string; error?: string; errorCode?: string; resultUrl?: string };
 type PoseApiMode = 'local' | 'remote';
 const localApi = 'http://127.0.0.1:6045';
 const EXAMPLE_TIMEOUT_MS = 20_000;
@@ -102,9 +104,12 @@ function readPreviousResult(mode: PoseApiMode): { id: string; resultUrl: string 
  * Remote API integration is opt-in; the default remains the local test service.
  * `titleLevel` lets a dedicated route (which already has its own h1) keep every workspace heading below it.
  */
-export function PoseGeneratorPreview({ choice, library, onChoose, externalSelectionRef, apiMode: requestedApiMode = 'local', titleLevel = 2, modelLabel = 'the selected image model' }: { choice: LibraryPose | null; library: LibraryPose[]; onChoose: (pose: LibraryPose | null) => void; externalSelectionRef?: Ref<PoseGeneratorHandle>; apiMode?: PoseApiMode; titleLevel?: 2 | 3; modelLabel?: string }) {
+export function PoseGeneratorPreview({ choice, library, onChoose, externalSelectionRef, apiMode: requestedApiMode = 'local', titleLevel = 2, modelLabel = 'the selected image model', signedIn }: { choice: LibraryPose | null; library: LibraryPose[]; onChoose: (pose: LibraryPose | null) => void; externalSelectionRef?: Ref<PoseGeneratorHandle>; apiMode?: PoseApiMode; titleLevel?: 2 | 3; modelLabel?: string; signedIn?: boolean }) {
   const Title = titleLevel === 2 ? 'h2' : 'h3';
   const id = useId();
+  const contextAuthState = usePoseAuthState();
+  const authState: PoseAuthState = signedIn === undefined ? contextAuthState : signedIn ? 'signed_in' : 'guest';
+  const telemetryAuthState: PoseEventAuthState | undefined = authState === 'loading' ? undefined : authState;
   // A task must never move between services while this workspace is mounted.
   const [apiMode] = useState(requestedApiMode);
   const [mode, setMode] = useState<'image' | 'video'>('image');
@@ -251,8 +256,17 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   useEffect(() => {
     if (job?.status !== 'failed' || terminalFailure.current === job.id) return;
     terminalFailure.current = job.id;
-    trackPoseEvent('pose_failed_terminal');
+    trackPoseEvent('pose_failed_terminal', job.errorCode ? { error_code: normalizePoseErrorCode(job.errorCode) } : undefined);
   }, [job]);
+  const needsAttentionReported = useRef<string | null>(null);
+  useEffect(() => {
+    if (job?.status !== 'needs_attention' || needsAttentionReported.current === job.id) return;
+    needsAttentionReported.current = job.id;
+    trackPoseEvent('pose_needs_attention');
+  }, [job]);
+  useEffect(() => {
+    if (authState === 'signed_in') setCreditOffer((current) => (current === 'trial_limit_reached' ? null : current));
+  }, [authState]);
   useEffect(() => {
     if (hasResult && job && reportedResult.current !== job.id) {
       reportedResult.current = job.id;
@@ -293,6 +307,9 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   const failedInputLocked = job?.status === 'failed';
   const blockedByJob = !!job && isPoseJobPending(job.status) && !inputRequired;
   const validInput = canSubmitPoseInput({ consent, hasPose, hasText: !!brief.trim(), photoPending, posePending, photoError: !!error, poseError: !!poseError });
+  const trialDepletedForGuest = apiMode === 'remote' && authState === 'guest' && trialQuota !== null && trialQuota.remaining <= 0;
+  const paywallActive = apiMode === 'remote' && mode === 'image' && ready && !submitting && !recovering && !blockedByJob && !pendingRecovery && !inputRequired && (creditOffer !== null || trialDepletedForGuest);
+  const multiPersonHint = mode === 'image' && brief.trim().length > 0 && isUnsupportedMultiPersonPrompt(brief);
 
   async function recoverRequest(key: string) {
     setRecovering(true);
@@ -484,6 +501,11 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   }
 
   async function generateLocal() {
+    if (paywallActive) {
+      trackPoseEvent('pose_credit_offer_clicked');
+      openPricing('pose_continuation', { poseId: choice?.id });
+      return;
+    }
     if (submitLock.current || exampleController.current || submitting || !ready || mode !== 'image') return;
     if (failedInputLocked) return;
     submitLock.current = true;
@@ -499,6 +521,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
       if (!retrying) trackPoseEvent('pose_setup_started');
       setJobError(''); setSubmitting(true);
       let stage: 'prepare' | 'session' | 'request' = 'prepare';
+      let requestResponded = false;
       try {
         const poseInput = savedForm ? null : customPose?.ready ? customPose.file : choice ? await withDeadline(
           (signal) => selectedPoseBlob(choice, signal), STATUS_TIMEOUT_MS,
@@ -524,8 +547,24 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
         const requestKey = key;
         const { response, data } = await withDeadline(async (signal) => {
           const response = retrying ? await retryPoseInput(api, requestKey, savedForm ?? null, form, signal) : await api.create(form, requestKey, signal);
-          if (!retrying && mounted.current && !signal.aborted && response.status >= 400 && response.status < 500) trackPoseEvent('pose_request_4xx');
-          const data = await response.json() as { id?: string; status?: string; error?: string; billing?: string; remaining?: number; reason?: string };
+          const rawData = await response.json().catch(() => null);
+          const data = (rawData && typeof rawData === 'object' ? rawData : {}) as { id?: string; status?: string; error?: string; billing?: string; remaining?: number; reason?: string };
+          requestResponded = true;
+          if (!retrying && mounted.current && !signal.aborted) {
+            if (response.status >= 400 && response.status < 500) {
+              trackPoseEvent('pose_request_4xx', {
+                status_code: response.status,
+                error_code: normalizePoseErrorCode(data.reason || data.status),
+                ...(telemetryAuthState ? { auth_state: telemetryAuthState } : {}),
+              });
+            } else if (response.status >= 500 && response.status < 600) {
+              trackPoseEvent('pose_request_5xx', {
+                status_code: response.status,
+                error_code: normalizePoseErrorCode(data.reason || data.status),
+                ...(telemetryAuthState ? { auth_state: telemetryAuthState } : {}),
+              });
+            }
+          }
           return { response, data };
         }, SUBMIT_TIMEOUT_MS);
         if (!response.ok || !data.id || !data.status || (retrying && data.id !== job.id)) {
@@ -560,6 +599,13 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
       } catch (error) {
         if (!retrying && mounted.current && stage === 'prepare') trackPoseEvent('pose_prepare_failed');
         if (!retrying && mounted.current && stage === 'session') trackPoseEvent('pose_session_setup_failed');
+        if (!retrying && mounted.current && stage === 'request' && !requestResponded) {
+          const errorCode = error instanceof Error && error.message === 'Request timed out.' ? 'timeout' : 'network_error';
+          trackPoseEvent('pose_request_network_error', {
+            error_code: errorCode,
+            ...(telemetryAuthState ? { auth_state: telemetryAuthState } : {}),
+          });
+        }
         if (retrying && job) {
           setJob({ id: job.id, status: 'queued' });
           setJobError('The resend status is uncertain. Checking the same task again.');
@@ -687,12 +733,25 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
             ['image', 'An image', 'Animate a photo or saved image'],
           ] as const).map(([value, label, hint]) => <label className="pg-preview__source" key={value}><input type="radio" name={`${id}-video-source`} value={value} checked={videoSource === value} onChange={() => setVideoSource(value)} /><span><strong>{label}</strong><small>{hint}</small></span></label>)}
         </fieldset>}
-        {mode === 'image' ? <details className="pg-preview__optional"><summary>Describe the pose or add instructions <span>{hasPose ? 'optional' : 'needed if no pose is selected'}</span></summary><label className="sr-only" htmlFor={`${id}-brief`}>Pose instructions</label><textarea id={`${id}-brief`} value={brief} maxLength={2000} onChange={(event) => { setBrief(event.target.value); clearFinishedJob(); }} placeholder={photo ? 'For example: stand with arms crossed; keep the outfit...' : 'Describe the pose, person, clothing and scene...'} rows={3} /></details> : <><label className="pg-preview__label" htmlFor={`${id}-motion`}>Describe the motion <span>YOUR BRIEF</span></label><textarea id={`${id}-motion`} value={motionBrief} maxLength={2000} onChange={(event) => setMotionBrief(event.target.value)} placeholder="Describe the subject, movement and camera..." rows={5} /><p className="pg-preview__hint">{videoSource === 'pose' ? 'Describe how the selected pose should move. Pose guidance depends on the model.' : videoSource === 'image' ? 'Describe how the image should move. It is intended as the starting frame.' : 'Describe the subject, action and camera movement.'}</p></>}
+        {mode === 'image' ? <details className="pg-preview__optional"><summary>Describe the pose or add instructions <span>{hasPose ? 'optional' : 'needed if no pose is selected'}</span></summary><label className="sr-only" htmlFor={`${id}-brief`}>Pose instructions</label><textarea id={`${id}-brief`} value={brief} maxLength={2000} onChange={(event) => { setBrief(event.target.value); clearFinishedJob(); }} placeholder={photo ? 'For example: stand with arms crossed; keep the outfit...' : 'Describe the pose, person, clothing and scene...'} rows={3} />{multiPersonHint && <p className="pg-preview__multi-person-hint" role="note">Single-person only: prompts mentioning two people or a couple may be rejected. Rewrite for one person if needed.</p>}</details> : <><label className="pg-preview__label" htmlFor={`${id}-motion`}>Describe the motion <span>YOUR BRIEF</span></label><textarea id={`${id}-motion`} value={motionBrief} maxLength={2000} onChange={(event) => setMotionBrief(event.target.value)} placeholder="Describe the subject, movement and camera..." rows={5} /><p className="pg-preview__hint">{videoSource === 'pose' ? 'Describe how the selected pose should move. Pose guidance depends on the model.' : videoSource === 'image' ? 'Describe how the image should move. It is intended as the starting frame.' : 'Describe the subject, action and camera movement.'}</p></>}
         {mode === 'video' && videoSource === 'pose' && <button className="pg-preview__library-button" type="button" onClick={() => setLibraryOpen(true)}>{choice ? `Change pose: ${choice.name} ↗` : 'Choose a pose from the library ↗'}</button>}
         {mode === 'video' && videoSource === 'image' && <p className="pg-preview__image-hint">Choose an image in the reference panel. You can select a saved generated image from your device. A creations library is not available yet.</p>}
         {mode === 'image' && ready && <label className="pg-preview__consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> <span>I am 18 or older, everyone pictured is an adult, and I have permission to use these images. I agree to send them to the generation provider. See our <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</span></label>}
         </fieldset>
-        <button className="pg-preview__generate" type="button" disabled={mode !== 'image' || !ready || (inputRequired && !retryKey) || (!pendingRecovery && !originalForm && !validInput) || submitting || recovering || blockedByJob || failedInputLocked} onClick={() => void generateLocal()} aria-describedby={`${id}-unavailable`}>{submitting || recovering ? 'Checking…' : pendingRecovery ? 'Check previous request' : inputRequired ? 'Resend original input' : blockedByJob ? 'Generating…' : `Generate ${mode}`} <span aria-hidden="true">↗</span></button>
+        <button
+          className="pg-preview__generate"
+          type="button"
+          disabled={paywallActive ? false : (mode !== 'image' || !ready || (inputRequired && !retryKey) || (!pendingRecovery && !originalForm && !validInput) || submitting || recovering || blockedByJob || failedInputLocked)}
+          onClick={() => {
+            if (paywallActive) {
+              trackPoseEvent('pose_credit_offer_clicked');
+              openPricing('pose_continuation', { poseId: choice?.id });
+              return;
+            }
+            void generateLocal();
+          }}
+          aria-describedby={`${id}-unavailable`}
+        >{submitting || recovering ? 'Checking…' : pendingRecovery ? 'Check previous request' : inputRequired ? 'Resend original input' : blockedByJob ? 'Generating…' : paywallActive ? 'Get credits to continue' : `Generate ${mode}`} <span aria-hidden="true">↗</span></button>
         <p className="pg-preview__unavailable" id={`${id}-unavailable`}>{mode === 'video' ? 'Video generation is not available yet.' : apiMode === 'remote' ? 'Guests can request up to 3 free images per session each UTC day, subject to shared daily limits. Failed requests may count. Signed-in requests use one credit from a one-time pack, and if no credit is left they may still use the same guest trial.' : localReady ? `Local test: images are sent to Yir using ${modelLabel} when you generate. Maximum provider cost $0.30 per attempt.` : 'Generation is not available here. Your selections are a local preview.'}</p>
         {apiMode === 'remote' && mode === 'image' && ready && trialQuota && <p className="pg-preview__quota" role="status">{`${trialQuota.remaining} / ${trialQuota.limit} free generations left today`}</p>}
         {mode === 'image' && ready && !pendingRecovery && !originalForm && !hasPose && !brief.trim() && <p className="pg-preview__hint">Choose a pose or add instructions to continue.</p>}
@@ -705,6 +764,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
             trackPoseEvent('pose_credit_offer_clicked');
             openPricing('pose_continuation', { poseId: choice?.id });
           }}>{`Get ${starter.credits} generations for ${formatPrice(starter)}`}</button>
+          {creditOffer === 'credits_required' && authState === 'signed_in' && <button type="button" className="pg-preview__remove" onClick={() => setCreditOffer(null)}>Already added credits? Try generating again</button>}
         </div>}
       </fieldset>
       <div className="pg-preview__sample">

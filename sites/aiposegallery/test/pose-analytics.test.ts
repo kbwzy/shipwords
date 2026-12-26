@@ -1,15 +1,47 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { trackPoseEvent, trackPoseResultOnce } from '../src/lib/pose-analytics';
+import { normalizePoseErrorCode, trackPoseEvent, trackPoseResultOnce } from '../src/lib/pose-analytics';
 
 describe('pose analytics', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('sends only the event name to GA4, with no input or job details', () => {
+  it('sends only the event name to GA4 when no params are provided', () => {
     const gtag = vi.fn();
     vi.stubGlobal('window', { gtag });
     trackPoseEvent('pose_generation_attempted');
     expect(gtag).toHaveBeenCalledOnce();
     expect(gtag).toHaveBeenCalledWith('event', 'pose_generation_attempted');
+  });
+
+  it('allows fixed low-cardinality enum params and strips or normalizes free text', () => {
+    const gtag = vi.fn();
+    vi.stubGlobal('window', { gtag });
+    trackPoseEvent('pose_request_4xx', { status_code: 429, error_code: 'ip_limit', auth_state: 'guest' });
+    trackPoseEvent('pose_request_5xx', { status_code: 503, error_code: 'workflow_dispatch_failed', auth_state: 'signed_in' });
+    trackPoseEvent('pose_request_network_error', { error_code: 'timeout', auth_state: 'guest' });
+    trackPoseEvent('pose_needs_attention');
+    trackPoseEvent('pose_failed_terminal', { error_code: 'upstream_failed' });
+    // Raw prompts, emails, filenames, URLs, or arbitrary strings must never reach GA4.
+    trackPoseEvent('pose_request_4xx', {
+      status_code: 999,
+      error_code: 'user@example.com secret prompt /tmp/photo.png https://evil.test',
+      auth_state: 'admin' as unknown as 'guest',
+    });
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'pose_request_4xx', { status_code: 429, error_code: 'ip_limit', auth_state: 'guest' }],
+      ['event', 'pose_request_5xx', { status_code: 503, error_code: 'workflow_dispatch_failed', auth_state: 'signed_in' }],
+      ['event', 'pose_request_network_error', { error_code: 'timeout', auth_state: 'guest' }],
+      ['event', 'pose_needs_attention'],
+      ['event', 'pose_failed_terminal', { error_code: 'upstream_failed' }],
+      ['event', 'pose_request_4xx', { error_code: 'other' }],
+    ]);
+    expect(normalizePoseErrorCode('site_limit')).toBe('site_limit');
+    expect(normalizePoseErrorCode('quote_unavailable_or_over_budget')).toBe('quote_unavailable_or_over_budget');
+    expect(normalizePoseErrorCode('timeout')).toBe('timeout');
+    expect(normalizePoseErrorCode('arbitrary text')).toBe('other');
+    expect(normalizePoseErrorCode('standing')).toBe('other');
+    expect(normalizePoseErrorCode('01234567-89ab-4cde-8fab-0123456789ab')).toBe('other');
+    expect(normalizePoseErrorCode('photo.png')).toBe('other');
+    expect(normalizePoseErrorCode('https://aiposegallery.com/poses')).toBe('other');
   });
 
   it('does not interrupt the visitor when analytics is absent or fails', () => {

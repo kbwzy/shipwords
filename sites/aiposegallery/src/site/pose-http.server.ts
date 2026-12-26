@@ -1,4 +1,9 @@
-import { poseIpPrefixHash, poseTrialQuota, poseTrialRemaining } from './pose-admission.server.ts';
+import {
+  poseIpPrefixHash,
+  poseTrialQuota,
+  poseTrialRemaining,
+  TRIAL_BUDGET_ROW_FILTER,
+} from './pose-admission.server.ts';
 import { createPoseJob, recoverPoseJob } from './pose-jobs.server.ts';
 import { POSE_TRIAL_LIMITS } from './pose-limits.server.ts';
 import { poseSessionOwner, startPoseSession } from './pose-session.server.ts';
@@ -55,6 +60,27 @@ async function visibleStatus(env: PoseHttpEnv, job: Pick<Job, 'id' | 'status'>):
     return 'needs_attention';
   }
   return job.status;
+}
+
+const KNOWN_POSE_ERROR_CODES = new Set([
+  'multi_person_prompt_blocked',
+  'prompt_blocked',
+  'prompt_review_required',
+  'prompt_screening_unavailable',
+  'quote_unavailable_or_over_budget',
+  'quote_expired_or_invalid',
+  'workflow_pre_submit_failed',
+  'insufficient_credits',
+  'workflow_dispatch_failed',
+  'abandoned_before_dispatch',
+  'upstream_content_rejected',
+  'upstream_failed',
+  'upstream_cancelled',
+  'submit_outcome_unknown',
+]);
+
+function safePoseErrorCode(errorCode: Job['error_code']): string | undefined {
+  return errorCode && KNOWN_POSE_ERROR_CODES.has(errorCode) ? errorCode : undefined;
 }
 
 function poseFailureMessage(errorCode: Job['error_code']): string {
@@ -134,12 +160,15 @@ export async function handlePoseHttp(request: Request, env: PoseHttpEnv): Promis
     return getPrivateImage(env.bucket, job.owner_id, job.output_key, download);
   }
   const status = await visibleStatus(env, job);
+  const errorCode = job.status === 'failed' ? safePoseErrorCode(job.error_code) : undefined;
   return json({
     id: job.id,
     status,
     createdAt: job.created_at,
     ...(job.status === 'succeeded' && job.output_key ? { resultUrl: `/api/pose/jobs/${job.id}/result` } : {}),
-    ...(job.status === 'failed' ? { error: poseFailureMessage(job.error_code) } : {}),
+    ...(job.status === 'failed'
+      ? { error: poseFailureMessage(job.error_code), ...(errorCode ? { errorCode } : {}) }
+      : {}),
   });
 }
 
@@ -186,18 +215,18 @@ async function poseQuota(request: Request, env: PoseHttpEnv): Promise<{ remainin
   return { remaining: poseTrialRemaining(quota) };
 }
 
-/** A visitor without a session cookie yet: the full owner allowance, capped by the shared site and IP budgets. */
+/** A visitor without a session cookie yet: the full owner allowance, capped by the shared site and IP trial budgets. */
 async function poseIpCappedRemaining(env: PoseHttpEnv, ipHash: string, nowMs: number): Promise<number> {
   const day = new Date(nowMs).toISOString().slice(0, 10);
   const [ip, site] = await Promise.all([
     env.db
       .prepare(
-        'SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND ip_hash = ? AND day = ?',
+        `SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ? AND ${TRIAL_BUDGET_ROW_FILTER}`,
       )
       .bind(ipHash, day)
       .first<{ count: number }>(),
     env.db
-      .prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND day = ?')
+      .prepare(`SELECT count(*) AS count FROM pose_requests WHERE day = ? AND ${TRIAL_BUDGET_ROW_FILTER}`)
       .bind(day)
       .first<{ count: number }>(),
   ]);

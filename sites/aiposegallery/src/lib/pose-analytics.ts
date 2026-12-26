@@ -14,6 +14,9 @@ export type PoseEvent =
   | 'pose_prepare_failed'
   | 'pose_session_setup_failed'
   | 'pose_request_4xx'
+  | 'pose_request_5xx'
+  | 'pose_request_network_error'
+  | 'pose_needs_attention'
   | 'pose_generation_attempted'
   | 'pose_result_ready'
   | 'pose_result_download_started'
@@ -54,13 +57,88 @@ export function trackPoseGeneratorPlacement(
   trackPoseEvent(`pose_generator_${placement}` as PoseEvent);
 }
 
-/** Send action names only. User inputs, job IDs and provider data never enter analytics. */
-export function trackPoseEvent(name: PoseEvent): boolean {
+export type PoseEventErrorCode =
+  | 'site_limit'
+  | 'ip_limit'
+  | 'owner_limit'
+  | 'trial_limit_reached'
+  | 'credits_required'
+  | 'daily_limit_reached'
+  | 'input_storage_failed'
+  | 'workflow_dispatch_failed'
+  | 'abandoned_before_dispatch'
+  | 'multi_person_prompt_blocked'
+  | 'prompt_blocked'
+  | 'prompt_review_required'
+  | 'prompt_screening_unavailable'
+  | 'quote_unavailable_or_over_budget'
+  | 'quote_expired_or_invalid'
+  | 'workflow_pre_submit_failed'
+  | 'insufficient_credits'
+  | 'upstream_content_rejected'
+  | 'upstream_failed'
+  | 'upstream_cancelled'
+  | 'submit_outcome_unknown'
+  | 'result_expired'
+  | 'workflow_retry_exhausted'
+  | 'workflow_poll_exhausted'
+  | 'timeout'
+  | 'network_error'
+  | 'other';
+
+export type PoseEventAuthState = 'guest' | 'signed_in';
+
+export type PoseEventParams = {
+  status_code?: number;
+  error_code?: PoseEventErrorCode | string;
+  auth_state?: PoseEventAuthState;
+};
+
+/**
+ * Only fixed snake_case enum tokens (or 'timeout'/'other') may pass to GA4.
+ * Spaces, digits, uppercase, dots, slashes, hyphens and '@' are rejected so prompts,
+ * filenames, UUID job IDs, emails, URLs and raw error text can never leak.
+ */
+const FIXED_ENUM_CODE = /^(?:timeout|other|[a-z]+(?:_[a-z]+){1,4})$/;
+
+/** Maps any server reason/status/error_code to a fixed, low-cardinality enum; unknown text becomes 'other'. */
+export function normalizePoseErrorCode(value: unknown): PoseEventErrorCode {
+  return typeof value === 'string' && value.length <= 36 && FIXED_ENUM_CODE.test(value)
+    ? (value as PoseEventErrorCode)
+    : 'other';
+}
+
+function sanitizePoseEventParams(params?: PoseEventParams): Record<string, string | number> | undefined {
+  if (!params) return undefined;
+  const clean: Record<string, string | number> = {};
+  if (typeof params.status_code === 'number' && Number.isInteger(params.status_code) && params.status_code >= 400 && params.status_code <= 599) {
+    clean.status_code = params.status_code;
+  }
+  if (params.error_code !== undefined) {
+    clean.error_code = normalizePoseErrorCode(params.error_code);
+  }
+  if (params.auth_state === 'guest' || params.auth_state === 'signed_in') {
+    clean.auth_state = params.auth_state;
+  }
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
+/**
+ * Send fixed event names and allowlisted low-cardinality enum params only.
+ * User prompts, filenames, job IDs, emails, URLs and raw error text never enter analytics.
+ */
+export function trackPoseEvent(name: PoseEvent, params?: PoseEventParams): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    const gtag = (window as unknown as { gtag?: (command: 'event', event: PoseEvent) => void }).gtag;
+    const gtag = (
+      window as unknown as {
+        gtag?: (command: 'event', event: PoseEvent, eventParams?: Record<string, string | number>) => void;
+      }
+    ).gtag;
     if (!gtag) return false;
-    gtag('event', name);
+    const clean = sanitizePoseEventParams(params);
+    if (clean) gtag('event', name, clean);
+    else gtag('event', name);
     return true;
   } catch {
     // Analytics must never interrupt a generation or download.
