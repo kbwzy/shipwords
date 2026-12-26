@@ -1,4 +1,4 @@
-import { WaffoPancake, verifyWebhook, type WebhookEvent, type WebhookEventData } from '@waffo/pancake-ts';
+import { verifyWebhook, WaffoPancake, type WebhookEvent, type WebhookEventData } from '@waffo/pancake-ts';
 import type { Product } from '../site';
 import type {
   CheckoutFact,
@@ -111,13 +111,26 @@ interface WaffoOrder {
   payments: WaffoPayment[] | null;
 }
 
-/** Chargeback statuses are provider strings; map conservatively to our dispute model. */
+/** Chargeback statuses are provider strings; evaluate each record and prefer lost > open > won. */
 function disputeFor(chargebacks: WaffoChargeback[] | null): PaymentFact['dispute'] {
   if (!chargebacks?.length) return null;
-  const status = chargebacks.map((item) => item.status.toLowerCase()).join(' ');
-  if (status.includes('won') || status.includes('reversed') || status.includes('accepted')) return 'won';
-  if (status.includes('lost') || status.includes('rejected') || status.includes('declined')) return 'lost';
-  return 'open';
+  let result: PaymentFact['dispute'] = null;
+  for (const item of chargebacks) {
+    const tokens = (item.status ?? '')
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean);
+    const negated = tokens.includes('not') || tokens.includes('no') || tokens.includes('un');
+    if (tokens.some((token) => token === 'lost' || token === 'rejected' || token === 'declined')) {
+      return 'lost';
+    }
+    if (!negated && tokens.some((token) => token === 'won' || token === 'reversed')) {
+      if (result === null) result = 'won';
+      continue;
+    }
+    result = 'open';
+  }
+  return result;
 }
 
 function productIdFor(options: WaffoOptions, waffoProductId: string | null | undefined): string | null {
@@ -154,15 +167,19 @@ function paymentFact(options: WaffoOptions, payment: WaffoPayment): PaymentFact 
   };
 }
 
+const PAYMENT_FIELDS = `
+  id status pspPaymentId createdAt refundStatus isFullyRefunded
+  amount { amount currency } refundedAmount { amount currency }
+  refunds { id status amount { amount currency } }
+  chargebacks { id status amount { amount currency } }
+  onetimeOrder { id orderMerchantExternalId merchantProvidedBuyerIdentity currency status testMode onetimeProduct { id } }
+`;
+
 const ORDER_FIELDS = `
   id orderMerchantExternalId merchantProvidedBuyerIdentity buyerEmail currency status testMode createdAt
   onetimeProduct { id }
   payments {
-    id status pspPaymentId createdAt refundStatus isFullyRefunded
-    amount { amount currency } refundedAmount { amount currency }
-    refunds { id status amount { amount currency } }
-    chargebacks { id status amount { amount currency } }
-    onetimeOrder { id orderMerchantExternalId merchantProvidedBuyerIdentity currency status testMode onetimeProduct { id } }
+    ${PAYMENT_FIELDS}
   }
 `;
 
@@ -256,14 +273,21 @@ export class WaffoProvider implements PaymentProvider {
     } catch (error) {
       throw new WebhookSignatureError(error instanceof Error ? error.message : 'invalid Waffo signature');
     }
-    if (event.mode !== this.options.environment || (this.options.storeId && event.storeId !== this.options.storeId)) {
+    if (
+      event.mode !== this.options.environment ||
+      (this.options.storeId && event.storeId !== this.options.storeId)
+    ) {
       throw new WebhookSignatureError('Waffo webhook environment or store mismatch');
     }
     if (!event.id || !event.eventType) throw new WebhookSignatureError('invalid Waffo webhook event');
     const data = event.data ?? ({} as WebhookEventData);
     // Order and refund events converge on the whole order: fetchCheckout reads
     // payments, refunds and chargebacks from the provider before granting.
-    if (event.eventType === 'order.completed' || event.eventType === 'refund.succeeded' || event.eventType === 'refund.failed') {
+    if (
+      event.eventType === 'order.completed' ||
+      event.eventType === 'refund.succeeded' ||
+      event.eventType === 'refund.failed'
+    ) {
       return {
         eventId: event.id,
         type: event.eventType,
@@ -301,30 +325,26 @@ export class WaffoProvider implements PaymentProvider {
 
   async fetchPayment(paymentRef: string): Promise<PaymentFact | null> {
     this.ensureEnabled();
-    const response = await this.client.graphql.query<{ payment: WaffoPayment | null }>({
-      query: `query ($id: String!) { payment(id: $id) { ${ORDER_FIELDS} } }`,
-      variables: { id: paymentRef },
-    });
-    const payment = response.data?.payment;
+    const data = await this.queryGraphql<{ payment: WaffoPayment | null }>(
+      `query ($id: String!) { payment(id: $id) { ${PAYMENT_FIELDS} } }`,
+      { id: paymentRef },
+    );
+    const payment = data.payment;
     if (!payment?.onetimeOrder) return null;
     return paymentFact(this.options, payment);
   }
 
   async fetchPaymentByCharge(chargeRef: string): Promise<PaymentFact | null> {
     this.ensureEnabled();
-    const response = await this.client.graphql.query<{ payments: WaffoPayment[] | null }>({
-      query: `query ($storeId: String!, $chargeRef: String!) {
+    const data = await this.queryGraphql<{ payments: WaffoPayment[] | null }>(
+      `query ($storeId: String!, $chargeRef: String!) {
         payments(storeId: $storeId, limit: 1, filter: { pspPaymentId: { eq: $chargeRef } }) {
-          id status pspPaymentId createdAt refundStatus isFullyRefunded
-          amount { amount currency } refundedAmount { amount currency }
-          refunds { id status amount { amount currency } }
-          chargebacks { id status amount { amount currency } }
-          onetimeOrder { id orderMerchantExternalId merchantProvidedBuyerIdentity currency status testMode onetimeProduct { id } }
+          ${PAYMENT_FIELDS}
         }
       }`,
-      variables: { storeId: this.options.storeId, chargeRef },
-    });
-    const payment = response.data?.payments?.[0];
+      { storeId: this.options.storeId, chargeRef },
+    );
+    const payment = data.payments?.[0];
     if (!payment?.onetimeOrder) return null;
     return paymentFact(this.options, payment);
   }
@@ -337,27 +357,42 @@ export class WaffoProvider implements PaymentProvider {
   async portalUrl(customerRef: string): Promise<string> {
     this.ensureEnabled();
     if (!this.options.storeId) throw new Error('Waffo store not configured');
-    const link = await this.client.auth.createCustomerPortalLink({ storeId: this.options.storeId, buyerIdentity: customerRef });
+    const link = await this.client.auth.createCustomerPortalLink({
+      storeId: this.options.storeId,
+      buyerIdentity: customerRef,
+    });
     return link.portalUrl;
   }
 
+  private async queryGraphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const response = await this.client.graphql.query<T>({ query, variables });
+    const errors = (response as { errors?: readonly { message?: string }[] }).errors;
+    if (errors?.length) {
+      throw new Error(`Waffo GraphQL error: ${errors.map((err) => err.message || 'unknown').join('; ')}`);
+    }
+    if (!response.data) {
+      throw new Error('Waffo GraphQL response missing data');
+    }
+    return response.data;
+  }
+
   private async queryOrders(externalId: string): Promise<WaffoOrder | null> {
-    const response = await this.client.graphql.query<{ onetimeOrders: WaffoOrder[] | null }>({
-      query: `query ($storeId: String!, $externalId: String!) {
+    const data = await this.queryGraphql<{ onetimeOrders: WaffoOrder[] | null }>(
+      `query ($storeId: String!, $externalId: String!) {
         onetimeOrders(storeId: $storeId, limit: 1, filter: { orderMerchantExternalId: { eq: $externalId } }) {
           ${ORDER_FIELDS}
         }
       }`,
-      variables: { storeId: this.options.storeId, externalId },
-    });
-    return response.data?.onetimeOrders?.[0] ?? null;
+      { storeId: this.options.storeId, externalId },
+    );
+    return data.onetimeOrders?.[0] ?? null;
   }
 
   private async queryOrderById(id: string): Promise<WaffoOrder | null> {
-    const response = await this.client.graphql.query<{ onetimeOrder: WaffoOrder | null }>({
-      query: `query ($id: String!) { onetimeOrder(id: $id) { ${ORDER_FIELDS} } }`,
-      variables: { id },
-    });
-    return response.data?.onetimeOrder ?? null;
+    const data = await this.queryGraphql<{ onetimeOrder: WaffoOrder | null }>(
+      `query ($id: String!) { onetimeOrder(id: $id) { ${ORDER_FIELDS} } }`,
+      { id },
+    );
+    return data.onetimeOrder ?? null;
   }
 }

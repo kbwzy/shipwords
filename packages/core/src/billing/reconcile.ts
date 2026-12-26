@@ -57,13 +57,14 @@ export function targetRevoked(
 
 const MAX_ADJUST_ATTEMPTS = 8;
 
-/** Dispute status order: none < open < won/lost. */
+/** Dispute status tie-break order: none < open < won < lost. */
 function disputeRank(column: SQLWrapper) {
-  return sql`(case ${column} when 'won' then 2 when 'lost' then 2 when 'open' then 1 else 0 end)`;
+  return sql`(case ${column} when 'lost' then 3 when 'won' then 2 when 'open' then 1 else 0 end)`;
 }
 
 export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Promise<ReconcileOutcome> {
-  if (!ctx.provider.enabled) throw new Error(`${ctx.provider.name} billing disabled: payment and refund evidence is unverified`);
+  if (!ctx.provider.enabled)
+    throw new Error(`${ctx.provider.name} billing disabled: payment and refund evidence is unverified`);
   if (!fact.paid) return 'ignored';
   const { db } = ctx;
   const where = and(eq(payments.provider, fact.provider), eq(payments.paymentRef, fact.paymentRef));
@@ -119,7 +120,16 @@ export async function applyPayment(ctx: ReconcileContext, fact: PaymentFact): Pr
       set: {
         chargeRef: sql`coalesce(excluded.charge_ref, ${payments.chargeRef})`,
         amountRefunded: sql`max(excluded.amount_refunded, ${payments.amountRefunded})`,
-        disputeStatus: sql`case when ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status else ${payments.disputeStatus} end`,
+        disputeStatus: sql`case
+          when ${payments.disputeStatus} in ('open', 'won', 'lost') and excluded.dispute_status in ('open', 'won', 'lost')
+          then case
+            when excluded.fetched_at > ${payments.fetchedAt} then excluded.dispute_status
+            when excluded.fetched_at = ${payments.fetchedAt} and ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status
+            else ${payments.disputeStatus}
+          end
+          when ${disputeRank(sql`excluded.dispute_status`)} >= ${disputeRank(payments.disputeStatus)} then excluded.dispute_status
+          else ${payments.disputeStatus}
+        end`,
         fetchedAt: sql`max(excluded.fetched_at, ${payments.fetchedAt})`,
         updatedAt: Date.now(),
       },
@@ -282,7 +292,8 @@ export async function applySubscription(
   ctx: ReconcileContext,
   fact: SubscriptionFact,
 ): Promise<ReconcileOutcome> {
-  if (!ctx.provider.enabled) throw new Error(`${ctx.provider.name} billing disabled: subscription reconciliation is unverified`);
+  if (!ctx.provider.enabled)
+    throw new Error(`${ctx.provider.name} billing disabled: subscription reconciliation is unverified`);
   if (!fact.userId || !fact.productId) {
     ctx.log?.('subscription without our metadata', { subscriptionRef: fact.subscriptionRef });
     return 'unmapped';

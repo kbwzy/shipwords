@@ -16,6 +16,8 @@ describe('attribution touch', () => {
   it('does not count our own pages or checkout as a referrer', () => {
     expect(currentTouch(`${SITE}/`, `${SITE}/pricing`).referrer).toBeNull();
     expect(currentTouch(`${SITE}/billing/return`, 'https://checkout.stripe.com/').referrer).toBeNull();
+    expect(currentTouch(`${SITE}/billing/return`, 'https://pancake.waffo.ai/').referrer).toBeNull();
+    expect(currentTouch(`${SITE}/pricing`, 'https://www.waffo.com/').referrer).toBeNull();
     expect(currentTouch(`${SITE}/`, 'not a url').referrer).toBeNull();
   });
 

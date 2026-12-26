@@ -1,27 +1,59 @@
+import { poseIpPrefixHash, poseTrialQuota, poseTrialRemaining } from './pose-admission.server.ts';
 import { createPoseJob, recoverPoseJob } from './pose-jobs.server.ts';
+import { POSE_TRIAL_LIMITS } from './pose-limits.server.ts';
 import { poseSessionOwner, startPoseSession } from './pose-session.server.ts';
 import { getPrivateImage } from './private-media.server.ts';
-import { poseIpPrefixHash, poseTrialQuota, poseTrialRemaining } from './pose-admission.server.ts';
-import { POSE_TRIAL_LIMITS } from './pose-limits.server.ts';
 
-type Workflow = {create(options:{id:string;params:{jobId:string}}):Promise<unknown>;get(id:string):Promise<{status():Promise<{status:string}>}>};
-export type PoseHttpEnv = {db:D1Database;bucket:R2Bucket;workflow:Workflow;origin:string;cookieSecret:string;ipHashSecret?:string;
-  authUser?: (request:Request)=>Promise<{id:string}|null>;
-  ledger?: {spend(userId:string,requestKey:string,taskId:string):Promise<'ok'|'insufficient'|'unavailable'>;refund(requestKey:string,taskId:string):Promise<void>};
+type Workflow = {
+  create(options: { id: string; params: { jobId: string } }): Promise<unknown>;
+  get(id: string): Promise<{ status(): Promise<{ status: string }> }>;
 };
-type Job = {id:string;owner_id:string;status:string;output_key:string|null;error_code:string|null;created_at:number};
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+export type PoseHttpEnv = {
+  db: D1Database;
+  bucket: R2Bucket;
+  workflow: Workflow;
+  origin: string;
+  cookieSecret: string;
+  ipHashSecret?: string;
+  authUser?: (request: Request) => Promise<{ id: string } | null>;
+  ledger?: {
+    spend(userId: string, requestKey: string, taskId: string): Promise<'ok' | 'insufficient' | 'unavailable'>;
+    refund(requestKey: string, taskId: string): Promise<void>;
+  };
+};
+type Job = {
+  id: string;
+  owner_id: string;
+  status: string;
+  output_key: string | null;
+  error_code: string | null;
+  created_at: number;
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 
-async function visibleStatus(env:PoseHttpEnv, job:Pick<Job,'id'|'status'>):Promise<string> {
-  if(job.status==='unknown')return 'needs_attention';
-  if(!['accepted','preparing','quoted','submitting','submitted','result_pending'].includes(job.status))return job.status;
+async function visibleStatus(env: PoseHttpEnv, job: Pick<Job, 'id' | 'status'>): Promise<string> {
+  if (job.status === 'unknown') return 'needs_attention';
+  if (!['accepted', 'preparing', 'quoted', 'submitting', 'submitted', 'result_pending'].includes(job.status))
+    return job.status;
   try {
-    if(job.status==='accepted' && !await env.bucket.head(`pose-tasks/${job.id}/manifest.json`))return 'needs_attention';
-    const workflow=await env.workflow.get(job.id), state=await workflow.status();
-    if(['errored','terminated','unknown'].includes(state.status))return 'needs_attention';
-    if(state.status==='complete')return 'needs_attention';
-  } catch { return 'needs_attention'; }
+    if (job.status === 'accepted' && !(await env.bucket.head(`pose-tasks/${job.id}/manifest.json`)))
+      return 'needs_attention';
+    const workflow = await env.workflow.get(job.id),
+      state = await workflow.status();
+    if (['errored', 'terminated', 'unknown'].includes(state.status)) return 'needs_attention';
+    if (state.status === 'complete') return 'needs_attention';
+  } catch {
+    return 'needs_attention';
+  }
   return job.status;
 }
 
@@ -59,59 +91,81 @@ function poseFailureMessage(errorCode: Job['error_code']): string {
 }
 
 /** Only call for enabled pose routes, after binding and canonical origin checks. */
-export async function handlePoseHttp(request:Request,env:PoseHttpEnv):Promise<Response> {
-  const pathname=new URL(request.url).pathname;
-  if(pathname==='/api/pose/session' && request.method==='POST')return poseSessionResponse(request,env);
-  if(pathname==='/api/pose/quota' && request.method==='GET')return poseQuotaResponse(request,env);
-  if(pathname==='/api/pose/jobs' && request.method==='GET')return listPoseJobs(request,env);
-  if(pathname==='/api/pose/jobs' && request.method==='POST')return createPoseJob(request,env);
-  if(pathname==='/api/pose/recover' && request.method==='GET') {
-    const response=await recoverPoseJob(request,env);
-    if(!response.ok)return response;
-    const job=await response.json() as {id:string;status:string};
-    return json({...job,status:await visibleStatus(env,job)});
+export async function handlePoseHttp(request: Request, env: PoseHttpEnv): Promise<Response> {
+  const pathname = new URL(request.url).pathname;
+  if (pathname === '/api/pose/session' && request.method === 'POST') return poseSessionResponse(request, env);
+  if (pathname === '/api/pose/quota' && request.method === 'GET') return poseQuotaResponse(request, env);
+  if (pathname === '/api/pose/jobs' && request.method === 'GET') return listPoseJobs(request, env);
+  if (pathname === '/api/pose/jobs' && request.method === 'POST') return createPoseJob(request, env);
+  if (pathname === '/api/pose/recover' && request.method === 'GET') {
+    const response = await recoverPoseJob(request, env);
+    if (!response.ok) return response;
+    const job = (await response.json()) as { id: string; status: string };
+    return json({ ...job, status: await visibleStatus(env, job) });
   }
-  const match=/^\/api\/pose\/jobs\/([^/]+)(\/result)?$/.exec(pathname);
-  if(!match || request.method!=='GET' || !UUID.test(match[1]!))return json({error:'Not found'},404);
-  const ownerId=await poseSessionOwner(request,env.cookieSecret);
-  const auth=env.authUser?await env.authUser(request):null;
-  let job=ownerId
-    ? await env.db.prepare('SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE id = ? AND owner_id = ? AND user_id IS NULL').bind(match[1],ownerId).first<Job>()
+  const match = /^\/api\/pose\/jobs\/([^/]+)(\/result)?$/.exec(pathname);
+  if (!match || request.method !== 'GET' || !UUID.test(match[1]!)) return json({ error: 'Not found' }, 404);
+  const ownerId = await poseSessionOwner(request, env.cookieSecret);
+  const auth = env.authUser ? await env.authUser(request) : null;
+  let job = ownerId
+    ? await env.db
+        .prepare(
+          'SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE id = ? AND owner_id = ? AND user_id IS NULL',
+        )
+        .bind(match[1], ownerId)
+        .first<Job>()
     : null;
-  if(!job && auth) {
-    job=await env.db.prepare('SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE id = ? AND user_id = ?').bind(match[1],auth.id).first<Job>();
+  if (!job && auth) {
+    job = await env.db
+      .prepare(
+        'SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE id = ? AND user_id = ?',
+      )
+      .bind(match[1], auth.id)
+      .first<Job>();
   }
-  if(!job)return json({error:'Not found'},404);
-  if(match[2]) {
-    if(job.status!=='succeeded'||!job.output_key)return json({error:'Not found'},404);
+  if (!job) return json({ error: 'Not found' }, 404);
+  if (match[2]) {
+    if (job.status !== 'succeeded' || !job.output_key) return json({ error: 'Not found' }, 404);
     // A result URL with ?download=1 serves an attachment so mobile browsers save the
     // file instead of opening or blocking an inline image; ownership checks are unchanged.
-    const download=new URL(request.url).searchParams.get('download')==='1';
+    const download = new URL(request.url).searchParams.get('download') === '1';
     // The filename extension is derived inside getPrivateImage from the stored object's
     // verified content type; result keys are extensionless pose-media/<uuid> values.
-    return getPrivateImage(env.bucket,job.owner_id,job.output_key,download);
+    return getPrivateImage(env.bucket, job.owner_id, job.output_key, download);
   }
-  const status=await visibleStatus(env,job);
-  return json({id:job.id,status,...(job.status==='succeeded'&&job.output_key?{resultUrl:`/api/pose/jobs/${job.id}/result`}:{}),...(job.status==='failed'?{error:poseFailureMessage(job.error_code)}:{})});
+  const status = await visibleStatus(env, job);
+  return json({
+    id: job.id,
+    status,
+    createdAt: job.created_at,
+    ...(job.status === 'succeeded' && job.output_key ? { resultUrl: `/api/pose/jobs/${job.id}/result` } : {}),
+    ...(job.status === 'failed' ? { error: poseFailureMessage(job.error_code) } : {}),
+  });
 }
 
 /** Recent pose results for the signed-in user; anonymous callers see nothing. */
-async function listPoseJobs(request:Request,env:PoseHttpEnv):Promise<Response> {
-  const auth=env.authUser?await env.authUser(request):null;
-  if(!auth)return json({error:'Not found'},404);
-  const rows=await env.db.prepare('SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 30').bind(auth.id).all<Job>();
-  const jobs:Array<{id:string;status:string;createdAt:number;resultUrl?:string;error?:string}>=[];
-  for(const row of rows.results ?? []) {
-    const status=await visibleStatus(env,row);
+async function listPoseJobs(request: Request, env: PoseHttpEnv): Promise<Response> {
+  const auth = env.authUser ? await env.authUser(request) : null;
+  if (!auth) return json({ error: 'Not found' }, 404);
+  const rows = await env.db
+    .prepare(
+      'SELECT id, owner_id, status, output_key, error_code, created_at FROM pose_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 30',
+    )
+    .bind(auth.id)
+    .all<Job>();
+  const jobs: Array<{ id: string; status: string; createdAt: number; resultUrl?: string; error?: string }> =
+    [];
+  for (const row of rows.results ?? []) {
+    const status = await visibleStatus(env, row);
     jobs.push({
-      id:row.id,
+      id: row.id,
       status,
-      createdAt:row.created_at,
-      ...(status==='succeeded'&&row.output_key?{resultUrl:`/api/pose/jobs/${row.id}/result`}:{}),
-      ...(status==='failed'?{error:poseFailureMessage(row.error_code)}:{}),
+      createdAt: row.created_at,
+      ...(status === 'succeeded' && row.output_key ? { resultUrl: `/api/pose/jobs/${row.id}/result` } : {}),
+      ...(status === 'failed' ? { error: poseFailureMessage(row.error_code) } : {}),
     });
   }
-  return json({jobs});
+  return json({ jobs });
 }
 
 /**
@@ -122,42 +176,74 @@ async function listPoseJobs(request:Request,env:PoseHttpEnv):Promise<Response> {
  * fixed public limits — no other visitor's data, no raw address, no stored IP.
  */
 /** null: no verifiable IP hash, so no allowance can be computed and the caller must fail closed. */
-async function poseQuota(request:Request,env:PoseHttpEnv):Promise<{remaining:number}|null> {
-  const nowMs=Date.now();
-  const ownerId=await poseSessionOwner(request,env.cookieSecret);
-  const ipHash=await poseIpPrefixHash(request.headers.get('cf-connecting-ip'),env.ipHashSecret,nowMs);
-  if(!ipHash)return null;
-  if(!ownerId)return {remaining:await poseIpCappedRemaining(env,ipHash,nowMs)};
-  const quota=await poseTrialQuota(env.db,{ownerId,ipHash,nowMs});
-  return {remaining:poseTrialRemaining(quota)};
+async function poseQuota(request: Request, env: PoseHttpEnv): Promise<{ remaining: number } | null> {
+  const nowMs = Date.now();
+  const ownerId = await poseSessionOwner(request, env.cookieSecret);
+  const ipHash = await poseIpPrefixHash(request.headers.get('cf-connecting-ip'), env.ipHashSecret, nowMs);
+  if (!ipHash) return null;
+  if (!ownerId) return { remaining: await poseIpCappedRemaining(env, ipHash, nowMs) };
+  const quota = await poseTrialQuota(env.db, { ownerId, ipHash, nowMs });
+  return { remaining: poseTrialRemaining(quota) };
 }
 
 /** A visitor without a session cookie yet: the full owner allowance, capped by the shared site and IP budgets. */
-async function poseIpCappedRemaining(env:PoseHttpEnv,ipHash:string,nowMs:number):Promise<number> {
-  const day=new Date(nowMs).toISOString().slice(0,10);
-  const [ip,site]=await Promise.all([
-    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE ip_hash = ? AND day = ?').bind(ipHash,day).first<{count:number}>(),
-    env.db.prepare('SELECT count(*) AS count FROM pose_requests WHERE day = ?').bind(day).first<{count:number}>(),
+async function poseIpCappedRemaining(env: PoseHttpEnv, ipHash: string, nowMs: number): Promise<number> {
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const [ip, site] = await Promise.all([
+    env.db
+      .prepare(
+        'SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND ip_hash = ? AND day = ?',
+      )
+      .bind(ipHash, day)
+      .first<{ count: number }>(),
+    env.db
+      .prepare('SELECT count(*) AS count FROM pose_requests WHERE user_id IS NULL AND day = ?')
+      .bind(day)
+      .first<{ count: number }>(),
   ]);
-  return Math.max(0,Math.min(POSE_TRIAL_LIMITS.dailyOwnerLimit,POSE_TRIAL_LIMITS.dailySiteLimit-(site?.count??0),POSE_TRIAL_LIMITS.dailyIpLimit-(ip?.count??0)));
+  return Math.max(
+    0,
+    Math.min(
+      POSE_TRIAL_LIMITS.dailyOwnerLimit,
+      POSE_TRIAL_LIMITS.dailySiteLimit - (site?.count ?? 0),
+      POSE_TRIAL_LIMITS.dailyIpLimit - (ip?.count ?? 0),
+    ),
+  );
 }
 
-/** GET /api/pose/quota: the remaining trial count for this session, or 401 without a session. */
-async function poseQuotaResponse(request:Request,env:PoseHttpEnv):Promise<Response> {
-  if(!await poseSessionOwner(request,env.cookieSecret))return json({error:'Start a session before checking quota.'},401);
-  const quota=await poseQuota(request,env);
-  if(!quota)return json({error:'Generation is temporarily unavailable.'},503);
-  return json({remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit});
+/** GET /api/pose/quota: remaining trial allowance without throwing 401 for first-time visitors. */
+async function poseQuotaResponse(request: Request, env: PoseHttpEnv): Promise<Response> {
+  const hasSession = Boolean(await poseSessionOwner(request, env.cookieSecret));
+  const quota = await poseQuota(request, env);
+  if (!quota) return json({ error: 'Generation is temporarily unavailable.' }, 503);
+  return json({
+    hasSession,
+    remaining: quota.remaining,
+    dailyOwnerLimit: POSE_TRIAL_LIMITS.dailyOwnerLimit,
+    dailySiteLimit: POSE_TRIAL_LIMITS.dailySiteLimit,
+  });
 }
 
 /** POST /api/pose/session now also returns the same remaining count with the fresh cookie. */
-async function poseSessionResponse(request:Request,env:PoseHttpEnv):Promise<Response> {
-  const response=await startPoseSession(request,env.origin,env.cookieSecret);
-  if(!response.ok)return response;
-  const quota=await poseQuota(request,env);
-  if(!quota)return response;
-  const body=await response.json() as {ready:boolean};
-  const headers=new Headers({'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-  for(const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie',cookie);
-  return new Response(JSON.stringify({...body,remaining:quota.remaining,dailyOwnerLimit:POSE_TRIAL_LIMITS.dailyOwnerLimit,dailySiteLimit:POSE_TRIAL_LIMITS.dailySiteLimit}),{headers});
+async function poseSessionResponse(request: Request, env: PoseHttpEnv): Promise<Response> {
+  const response = await startPoseSession(request, env.origin, env.cookieSecret);
+  if (!response.ok) return response;
+  const quota = await poseQuota(request, env);
+  if (!quota) return response;
+  const body = (await response.json()) as { ready: boolean };
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  for (const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
+  return new Response(
+    JSON.stringify({
+      ...body,
+      remaining: quota.remaining,
+      dailyOwnerLimit: POSE_TRIAL_LIMITS.dailyOwnerLimit,
+      dailySiteLimit: POSE_TRIAL_LIMITS.dailySiteLimit,
+    }),
+    { headers },
+  );
 }

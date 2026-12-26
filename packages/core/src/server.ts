@@ -52,7 +52,8 @@ function createProvider(site: SiteConfig, env: CoreEnv): PaymentProvider {
     return new WaffoProvider({
       merchantId: required(env, 'WAFFO_MERCHANT_ID'),
       privateKey: required(env, 'WAFFO_PRIVATE_KEY'),
-      environment: env.WAFFO_ENVIRONMENT === 'prod' || env.WAFFO_ENVIRONMENT === 'production' ? 'prod' : 'test',
+      environment:
+        env.WAFFO_ENVIRONMENT === 'prod' || env.WAFFO_ENVIRONMENT === 'production' ? 'prod' : 'test',
       storeId: env.WAFFO_STORE_ID,
       products: site.products,
       // Billing is always fail-closed until WAFFO_BILLING_ENABLED=true is set
@@ -144,7 +145,13 @@ export function createCore(
           activeSubscription(db, user.id),
           recentOrders(db, user.id),
         ]);
-        return json({ user, balance, subscription, orders });
+        return json({
+          user,
+          balance,
+          subscription,
+          orders,
+          receiptsSupported: Boolean(billing.provider.receiptUrl),
+        });
       },
     },
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 export interface AccountData {
   user: { id: string; email: string; name: string };
   balance: { available: number; debt: number; nextExpiry: { at: number; amount: number } | null };
+  receiptsSupported?: boolean;
   subscription: {
     productId: string;
     status: string;
