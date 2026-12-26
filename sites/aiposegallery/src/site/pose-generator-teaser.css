@@ -17,6 +17,14 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.gen-teaser__proof:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
 }
 .gen-teaser__frame {
   margin: 0;
@@ -30,6 +38,12 @@
   object-fit: contain;
   background: var(--paper);
   box-shadow: var(--shadow-card);
+  transition: box-shadow 0.16s ease, transform 0.16s ease;
+}
+.gen-teaser__proof:hover .gen-teaser__frame img,
+.gen-teaser__proof:focus-visible .gen-teaser__frame img {
+  box-shadow: 0 0 0 1px var(--amber), var(--shadow-card);
+  transform: translateY(-2px);
 }
 .gen-teaser__frame figcaption {
   margin-top: 6px;
@@ -38,6 +52,11 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
+  transition: color 0.16s ease;
+}
+.gen-teaser__proof:hover .gen-teaser__frame figcaption,
+.gen-teaser__proof:focus-visible .gen-teaser__frame figcaption {
+  color: var(--cream);
 }
 .gen-teaser__arrow {
   color: var(--amber);

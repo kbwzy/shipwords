@@ -12,7 +12,14 @@ import './pose-generator-teaser.css';
 export function PoseGeneratorTeaser({ cta = 'Try the generator with this pose' }: { cta?: string }) {
   return (
     <aside className="gen-teaser" aria-label="Put a reference pose on your own photo">
-      <div className="gen-teaser__proof">
+      <Link
+        className="gen-teaser__proof"
+        to="/pose-generator"
+        search={{ pose: 'neutral-stance' }}
+        hash="create"
+        aria-label="Try this standing pose in the AI pose generator"
+        onClick={() => trackPoseGeneratorPlacement('from_proof_strip')}
+      >
         <figure className="gen-teaser__frame">
           <img
             src="/pose-edit-before.webp"
@@ -52,7 +59,7 @@ export function PoseGeneratorTeaser({ cta = 'Try the generator with this pose' }
           />
           <figcaption>3 · Result</figcaption>
         </figure>
-      </div>
+      </Link>
       <div className="gen-teaser__copy">
         <p className="gen-teaser__value">
           <strong>3 free tries, no sign-up</strong> — put any reference pose from this page on your own photo

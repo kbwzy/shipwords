@@ -531,9 +531,59 @@ it.each([
     .run();
 
   const details = await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}`), deps);
-  expect(await details.json()).toEqual({ id, status: 'failed', createdAt, error });
+  expect(await details.json()).toEqual({
+    id,
+    status: 'failed',
+    createdAt,
+    error,
+    ...(errorCode ? { errorCode } : {}),
+  });
   const history = await handlePoseHttp(new Request(`${origin}/api/pose/jobs`), deps);
   expect(await history.json()).toEqual({ jobs: [{ id, status: 'failed', createdAt, error }] });
+});
+
+it('omits errorCode when an unexpected non-enum value is stored in error_code', async () => {
+  const origin = 'https://aiposegallery.example';
+  const id = crypto.randomUUID();
+  const userId = `user_${id}`;
+  const createdAt = Date.now();
+  const deps = {
+    db: env.DB,
+    bucket: env.TEST_MEDIA as R2Bucket,
+    origin,
+    cookieSecret: 'z'.repeat(48),
+    workflow: {
+      async create() {},
+      async get(): Promise<never> {
+        throw new Error('unexpected workflow lookup');
+      },
+    },
+    authUser: async () => ({ id: userId }),
+  };
+  await deps.db
+    .prepare(`INSERT INTO pose_requests (id, owner_id, user_id, request_key, input_digest, day, status, created_at, error_code)
+    VALUES (?, ?, ?, ?, ?, ?, 'failed', ?, ?)`)
+    .bind(
+      id,
+      `guest_${id}`,
+      userId,
+      `request_${id}`,
+      'digest',
+      '2026-12-09',
+      createdAt,
+      'raw stack trace: secret prompt',
+    )
+    .run();
+  const details = await handlePoseHttp(new Request(`${origin}/api/pose/jobs/${id}`), deps);
+  const body = (await details.json()) as Record<string, unknown>;
+  expect(body).toEqual({
+    id,
+    status: 'failed',
+    createdAt,
+    error:
+      'Generation failed after submission or its outcome is uncertain. This attempt may use a credit. Check the task before starting a new billed generation.',
+  });
+  expect(body).not.toHaveProperty('errorCode');
 });
 
 it('reports the server-computed trial quota on session and quota routes without leaking data', async () => {
@@ -663,6 +713,82 @@ it('reports the server-computed trial quota on session and quota routes without 
       )
     ).status,
   ).toBe(503);
+});
+
+it('does not let paid requests or pre-submit failures reduce guest session or quota remaining', async () => {
+  const origin = 'https://aiposegallery.example',
+    cookieSecret = 'p'.repeat(48),
+    ipHashSecret = 'i'.repeat(48);
+  const workflow = {
+    async create() {},
+    async get() {
+      return {
+        async status() {
+          return { status: 'queued' };
+        },
+      };
+    },
+  };
+  const deps = {
+    db: env.DB,
+    bucket: env.TEST_MEDIA as R2Bucket,
+    workflow,
+    origin,
+    cookieSecret,
+    ipHashSecret,
+    authUser: async (request: Request) => {
+      const id = request.headers.get('x-test-user');
+      return id ? { id } : null;
+    },
+    ledger: { spend: async () => 'ok' as const, refund: async () => {} },
+  };
+  const ip = '203.0.205.55';
+  const session = await handlePoseHttp(
+    new Request(`${origin}/api/pose/session`, {
+      method: 'POST',
+      headers: { origin, 'cf-connecting-ip': ip },
+    }),
+    deps,
+  );
+  const initialBody = (await session.json()) as { remaining: number };
+  const cookie = session.headers.get('set-cookie')!.split(';')[0]!;
+
+  // Run 5 paid requests on the same IP and session cookie.
+  for (let i = 0; i < 5; i++) {
+    const form = new FormData();
+    form.set('consent', 'yes');
+    form.set('prompt', 'standing');
+    const paid = await handlePoseHttp(
+      new Request(`${origin}/api/pose/jobs`, {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie,
+          'idempotency-key': `paid_${crypto.randomUUID()}`,
+          'cf-connecting-ip': ip,
+          'x-test-user': 'paid_user_1',
+        },
+        body: form,
+      }),
+      deps,
+    );
+    expect(paid.status).toBe(202);
+  }
+
+  // Fresh anonymous session on the same IP still sees the exact same remaining trial allowance.
+  const fresh = await handlePoseHttp(
+    new Request(`${origin}/api/pose/session`, {
+      method: 'POST',
+      headers: { origin, 'cf-connecting-ip': ip },
+    }),
+    deps,
+  );
+  expect(await fresh.json()).toMatchObject({ remaining: initialBody.remaining });
+  const quota = await handlePoseHttp(
+    new Request(`${origin}/api/pose/quota`, { headers: { cookie, 'cf-connecting-ip': ip } }),
+    deps,
+  );
+  expect(await quota.json()).toMatchObject({ remaining: initialBody.remaining });
 });
 
 it('serves the verified result as an attachment only with the download parameter', async () => {

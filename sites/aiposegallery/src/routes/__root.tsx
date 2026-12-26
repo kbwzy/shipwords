@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from 'react';
 import { getLocale } from '~/paraglide/runtime.js';
 import { getPublicConfig } from '~/lib/public-config';
 import { authClient } from '~/lib/auth';
+import { PoseAuthContext, type PoseAuthState } from '~/lib/pose-auth-state';
 import { m } from '~/paraglide/messages.js';
 import { SUPPORT_EMAIL } from '~/site/legal';
 import { Icon } from '~/site/icons';
@@ -42,10 +43,12 @@ function Layout() {
   const config = Route.useLoaderData() as unknown as { googleClientId?: string | null } | undefined;
   const session = authClient(config?.googleClientId ?? null).useSession();
   const user = session.data?.user;
+  const authState: PoseAuthState = session.isPending ? 'loading' : user ? 'signed_in' : 'guest';
   // Records the first touch (UTM/referrer/landing path) in a cookie the auth server
   // reads at sign-up; without this call every user_attribution row stores NULLs.
   useEffect(() => { captureAttribution(); }, []);
   return (
+    <PoseAuthContext.Provider value={authState}>
     <div className="site-shell">
       <header className="site-header">
         <Link to="/" className="brand" aria-label="AI Pose Gallery home">
@@ -94,6 +97,7 @@ function Layout() {
       <SignInDialog />
       <AccountDialog />
     </div>
+    </PoseAuthContext.Provider>
   );
 }
 
