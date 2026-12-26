@@ -1,3 +1,4 @@
+import { POSE_REFUNDABLE_FAILURE_CODES } from '../lib/pose-error-codes.ts';
 import { poseLedger } from './pose-billing.server.ts';
 import { type PoseWorkflowDependencies, recoverPoseWorkflow } from './pose-workflow.server.ts';
 
@@ -7,8 +8,9 @@ const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 const MAX_BATCH = 10;
 const eligible = `((status IN ('submitted','result_pending') AND upstream_job_id IS NOT NULL AND upstream_job_id != '' AND (error_code IS NULL OR error_code IN ('workflow_poll_exhausted','workflow_retry_exhausted')))
   OR (status IN ('accepted','preparing','quoted') AND upstream_job_id IS NULL AND error_code IN ('workflow_retry_exhausted','workflow_poll_exhausted')))`;
+const refundableCodesSql = POSE_REFUNDABLE_FAILURE_CODES.map((code) => `'${code}'`).join(',');
 const refundable = `pose_requests.status = 'failed' AND pose_requests.upstream_job_id IS NULL
-  AND pose_requests.error_code IN ('multi_person_prompt_blocked','prompt_screening_unavailable','prompt_blocked','prompt_review_required','quote_unavailable_or_over_budget','quote_expired_or_invalid','workflow_pre_submit_failed','workflow_dispatch_failed')
+  AND pose_requests.error_code IN (${refundableCodesSql})
   AND EXISTS (SELECT 1 FROM credit_ledger l WHERE l.idem_key = 'spend:pose:task:' || pose_requests.id
     AND l.user_id = pose_requests.user_id AND l.kind = 'spend' AND l.delta = -1 AND l.ref = 'pose-image')
   AND NOT EXISTS (SELECT 1 FROM credit_ledger r WHERE r.idem_key = 'refund:pose:task:' || pose_requests.id)`;

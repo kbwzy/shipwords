@@ -1,3 +1,4 @@
+import { POSE_TRIAL_NON_COST_FAILURE_CODES } from '../lib/pose-error-codes.ts';
 import { POSE_TRIAL_LIMITS } from './pose-limits.server.ts';
 
 type AdmissionRow = { id: string; input_digest: string; status: string; user_id: string | null };
@@ -82,14 +83,7 @@ export async function poseIpPrefixHash(
  * while keeping post-submit failures, uncertain (`unknown` / `submit_outcome_unknown`)
  * rows, and policy-blocked prompts counted fail-closed.
  */
-export const TRIAL_NON_COST_FAILURE_CODES = [
-  'workflow_dispatch_failed',
-  'abandoned_before_dispatch',
-  'workflow_pre_submit_failed',
-  'quote_unavailable_or_over_budget',
-  'quote_expired_or_invalid',
-  'prompt_screening_unavailable',
-] as const;
+export const TRIAL_NON_COST_FAILURE_CODES = POSE_TRIAL_NON_COST_FAILURE_CODES;
 
 const TRIAL_NON_COST_FAILURE_SQL = TRIAL_NON_COST_FAILURE_CODES.map((code) => `'${code}'`).join(', ');
 
@@ -98,9 +92,11 @@ const TRIAL_NON_COST_FAILURE_SQL = TRIAL_NON_COST_FAILURE_CODES.map((code) => `'
  * - Only guest/trial rows (`user_id IS NULL`); paid rows never eat into free trial caps.
  * - Excludes confirmed pre-submit zero-provider-cost system failures (`upstream_job_id IS NULL`
  *   with an allowlisted pre-submit failure code).
+ * - Fail-closed under SQL 3-valued logic: `COALESCE` ensures `NULL` in `status` or `error_code`
+ *   never makes `NOT (...)` evaluate to `NULL` (falsy), so malformed/missing-code rows stay counted.
  * - Keeps succeeded, in-flight, uncertain (`unknown`), post-submit failed, and policy-blocked rows counted.
  */
-export const TRIAL_BUDGET_ROW_FILTER = `user_id IS NULL AND NOT (status = 'failed' AND upstream_job_id IS NULL AND error_code IN (${TRIAL_NON_COST_FAILURE_SQL}))`;
+export const TRIAL_BUDGET_ROW_FILTER = `user_id IS NULL AND NOT (COALESCE(status, '') = 'failed' AND upstream_job_id IS NULL AND COALESCE(error_code, '') IN (${TRIAL_NON_COST_FAILURE_SQL}))`;
 
 /**
  * Claim one daily generation slot. Caller must supply an owner from verified server auth,

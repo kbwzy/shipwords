@@ -1,5 +1,6 @@
 import { createWaffoPromptScanner, type PromptScanner } from '@shipwords/core/content-safety/waffo';
 import type { YirClient } from '@yir-ai/sdk/server';
+import { POSE_ERROR_CODES, POSE_REFUNDABLE_FAILURE_CODES } from '../lib/pose-error-codes.ts';
 import { transitionPoseRequest } from './pose-lifecycle.server.ts';
 import { isUnsupportedMultiPersonPrompt, posePrompt } from './pose-prompt.server.ts';
 import { poseQuoteAllowed } from './pose-provider.server.ts';
@@ -47,16 +48,7 @@ export type PoseWorkflowDependencies = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const quoteKey = (id: string) => `pose-tasks/${id}/quoted-request.json`;
 const resultKey = (id: string) => `pose-tasks/${id}/result.json`;
-const REFUNDABLE_FAILURES = new Set([
-  'multi_person_prompt_blocked',
-  'prompt_screening_unavailable',
-  'prompt_blocked',
-  'prompt_review_required',
-  'quote_unavailable_or_over_budget',
-  'quote_expired_or_invalid',
-  'workflow_pre_submit_failed',
-  'workflow_dispatch_failed',
-]);
+const REFUNDABLE_FAILURES = new Set<string>(POSE_REFUNDABLE_FAILURE_CODES);
 
 const MEDIA_KEY = /^pose-media\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -175,7 +167,7 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
       // Re-check the single-person rule here as well, so an already-accepted
       // task cannot bypass admission when the workflow is run.
       if (isUnsupportedMultiPersonPrompt(input.prompt)) {
-        await move('preparing', 'failed', { errorCode: 'multi_person_prompt_blocked' });
+        await move('preparing', 'failed', { errorCode: POSE_ERROR_CODES.MULTI_PERSON_PROMPT_BLOCKED });
         return (await rowFor(deps.db, id)).status;
       }
       let promptVerdict: Awaited<ReturnType<PromptScanner['scanPrompt']>>;
@@ -185,7 +177,7 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
           posePrompt({ hasPhoto: !!input.photo, hasPose: !!input.pose, instructions: input.prompt }),
         );
       } catch {
-        await move('preparing', 'failed', { errorCode: 'prompt_screening_unavailable' });
+        await move('preparing', 'failed', { errorCode: POSE_ERROR_CODES.PROMPT_SCREENING_UNAVAILABLE });
         return (await rowFor(deps.db, id)).status;
       }
       if (promptVerdict.action !== 'allow') {
@@ -224,7 +216,7 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
         quoted = await quotePose(deps.client, { photoFileId, poseFileId, instructions: input.prompt });
       } catch (error) {
         if (error instanceof Error && error.message === 'Pose quote unavailable or over budget') {
-          await move('preparing', 'failed', { errorCode: 'quote_unavailable_or_over_budget' });
+          await move('preparing', 'failed', { errorCode: POSE_ERROR_CODES.QUOTE_UNAVAILABLE_OR_OVER_BUDGET });
           return (await rowFor(deps.db, id)).status;
         }
         throw error;
@@ -244,7 +236,7 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
     const saved = await savedQuote(deps.bucket, row);
     if (!saved) throw new Error('Saved pose quote unavailable');
     if (!poseQuoteAllowed(saved.quote, now())) {
-      await move('quoted', 'failed', { errorCode: 'quote_expired_or_invalid' });
+      await move('quoted', 'failed', { errorCode: POSE_ERROR_CODES.QUOTE_EXPIRED_OR_INVALID });
       return (await rowFor(deps.db, id)).status;
     }
     // This CAS is the only permission to call submit, even if a Workflow step retries.
@@ -308,8 +300,8 @@ export async function advancePoseWorkflow(deps: PoseWorkflowDependencies, id: st
         job.status === 'cancelled'
           ? 'upstream_cancelled'
           : job.error?.code === 'YIR_CONTENT_REJECTED'
-            ? 'upstream_content_rejected'
-            : 'upstream_failed';
+            ? POSE_ERROR_CODES.UPSTREAM_CONTENT_REJECTED
+            : POSE_ERROR_CODES.UPSTREAM_FAILED;
       await move('submitted', 'failed', { errorCode });
       return (await rowFor(deps.db, id)).status;
     }
@@ -389,7 +381,7 @@ export async function recoverPoseWorkflow(
     (row.error_code === 'workflow_retry_exhausted' || row.error_code === 'workflow_poll_exhausted');
   if (isExhaustedAccepted || row.status === 'preparing' || row.status === 'quoted') {
     await deps.db
-      .prepare(`UPDATE pose_requests SET status = 'failed', error_code = 'workflow_pre_submit_failed', updated_at = ?
+      .prepare(`UPDATE pose_requests SET status = 'failed', error_code = '${POSE_ERROR_CODES.WORKFLOW_PRE_SUBMIT_FAILED}', updated_at = ?
       WHERE id = ? AND status = ? AND upstream_job_id IS NULL${isExhaustedAccepted ? " AND error_code IN ('workflow_retry_exhausted','workflow_poll_exhausted')" : ''} RETURNING id`)
       .bind((deps.now ?? Date.now)(), id, row.status)
       .first<{ id: string }>();

@@ -1,3 +1,4 @@
+import { POSE_ERROR_CODES } from '../lib/pose-error-codes.ts';
 import {
   admitPaidPoseRequest,
   admitTrialPoseRequest,
@@ -168,7 +169,7 @@ export async function createPoseJob(request: Request, deps: Dependencies): Promi
             from: 'accepted',
             to: 'failed',
             nowMs: Date.now(),
-            errorCode: 'workflow_dispatch_failed',
+            errorCode: POSE_ERROR_CODES.WORKFLOW_DISPATCH_FAILED,
           }).catch(() => false);
           if (marked) {
             if (billing === 'credits' && deps.ledger) {
@@ -183,7 +184,7 @@ export async function createPoseJob(request: Request, deps: Dependencies): Promi
           return json(
             {
               error: 'Could not confirm task dispatch. Check the same request before trying again.',
-              ...(marked ? { status: 'workflow_dispatch_failed' } : {}),
+              ...(marked ? { status: POSE_ERROR_CODES.WORKFLOW_DISPATCH_FAILED } : {}),
               id,
             },
             503,

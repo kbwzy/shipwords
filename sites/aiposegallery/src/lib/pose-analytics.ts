@@ -1,3 +1,5 @@
+import { POSE_ERROR_CODES, type PoseErrorCode } from './pose-error-codes';
+
 export type PoseEvent =
   | 'home_hero_gallery_clicked'
   | 'home_hero_generator_clicked'
@@ -57,34 +59,7 @@ export function trackPoseGeneratorPlacement(
   trackPoseEvent(`pose_generator_${placement}` as PoseEvent);
 }
 
-export type PoseEventErrorCode =
-  | 'site_limit'
-  | 'ip_limit'
-  | 'owner_limit'
-  | 'trial_limit_reached'
-  | 'credits_required'
-  | 'daily_limit_reached'
-  | 'input_storage_failed'
-  | 'workflow_dispatch_failed'
-  | 'abandoned_before_dispatch'
-  | 'multi_person_prompt_blocked'
-  | 'prompt_blocked'
-  | 'prompt_review_required'
-  | 'prompt_screening_unavailable'
-  | 'quote_unavailable_or_over_budget'
-  | 'quote_expired_or_invalid'
-  | 'workflow_pre_submit_failed'
-  | 'insufficient_credits'
-  | 'upstream_content_rejected'
-  | 'upstream_failed'
-  | 'upstream_cancelled'
-  | 'submit_outcome_unknown'
-  | 'result_expired'
-  | 'workflow_retry_exhausted'
-  | 'workflow_poll_exhausted'
-  | 'timeout'
-  | 'network_error'
-  | 'other';
+export type PoseEventErrorCode = PoseErrorCode;
 
 export type PoseEventAuthState = 'guest' | 'signed_in';
 
@@ -95,17 +70,17 @@ export type PoseEventParams = {
 };
 
 /**
- * Only fixed snake_case enum tokens (or 'timeout'/'other') may pass to GA4.
- * Spaces, digits, uppercase, dots, slashes, hyphens and '@' are rejected so prompts,
- * filenames, UUID job IDs, emails, URLs and raw error text can never leak.
+ * Closed allowlist of fixed low-cardinality pose error/reason codes.
+ * Any unlisted value — even valid snake_case like `jane_doe` or `private_prompt` —
+ * maps to `'other'` so user input, PII, and unknown server text can never reach GA4.
  */
-const FIXED_ENUM_CODE = /^(?:timeout|other|[a-z]+(?:_[a-z]+){1,4})$/;
+export const ALLOWED_POSE_ERROR_CODES: ReadonlySet<string> = new Set(Object.values(POSE_ERROR_CODES));
 
-/** Maps any server reason/status/error_code to a fixed, low-cardinality enum; unknown text becomes 'other'. */
+/** Maps any server reason/status/error_code to the closed allowlist; unknown values become 'other'. */
 export function normalizePoseErrorCode(value: unknown): PoseEventErrorCode {
-  return typeof value === 'string' && value.length <= 36 && FIXED_ENUM_CODE.test(value)
+  return typeof value === 'string' && ALLOWED_POSE_ERROR_CODES.has(value)
     ? (value as PoseEventErrorCode)
-    : 'other';
+    : POSE_ERROR_CODES.OTHER;
 }
 
 function sanitizePoseEventParams(params?: PoseEventParams): Record<string, string | number> | undefined {

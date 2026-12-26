@@ -395,15 +395,15 @@ describe('quick pose selection', () => {
   it('keeps a completed result when the already selected shortcut is pressed again', async () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';
     const saved = JSON.stringify({ id, key: 'request-key-1' });
-    const callbacks: Array<() => void> = [];
+    const pollCallbacks: Array<() => void> = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => saved, setItem: () => {}, removeItem: () => {} });
-    vi.stubGlobal('window', { setTimeout: (fn: () => void) => { callbacks.push(fn); return callbacks.length; }, clearTimeout: () => {} });
+    vi.stubGlobal('window', { setTimeout: (fn: () => void, delay?: number) => { if (delay === 2500) pollCallbacks.push(fn); return pollCallbacks.length; }, clearTimeout: () => {} });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id, status: 'succeeded', resultUrl: `/api/pose/jobs/${id}/result` }), { headers: { 'content-type': 'application/json' } })));
     const selected = poses.find((pose) => pose.id === 'neutral-stance')!;
     await act(() => { renderer = create(createElement(Harness, { initial: selected })); });
-    expect(callbacks).toHaveLength(1);
-    await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(pollCallbacks).toHaveLength(1);
+    await act(async () => { pollCallbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const app = renderer!;
     expect(app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__download')).toHaveLength(1);
     const shortcut = app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[0]!;
@@ -416,14 +416,14 @@ describe('quick pose selection', () => {
   it('keeps the completed result available for download while preparing a different pose', async () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';
     const saved = JSON.stringify({ id, key: 'request-key-1' });
-    const callbacks: Array<() => void> = [];
+    const pollCallbacks: Array<() => void> = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => saved, setItem: vi.fn(), removeItem: vi.fn() });
-    vi.stubGlobal('window', { setTimeout: (fn: () => void) => { callbacks.push(fn); return callbacks.length; }, clearTimeout: () => {} });
+    vi.stubGlobal('window', { setTimeout: (fn: () => void, delay?: number) => { if (delay === 2500) pollCallbacks.push(fn); return pollCallbacks.length; }, clearTimeout: () => {} });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id, status: 'succeeded', resultUrl: `/api/pose/jobs/${id}/result` }), { headers: { 'content-type': 'application/json' } })));
     const initial = poses.find((pose) => pose.id === 'neutral-stance')!;
     await act(() => { renderer = create(createElement(Harness, { initial })); });
-    await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { pollCallbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const app = renderer!;
     await act(() => app.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[1]!.props.onClick());
     expect(app.root.findAll((node) => node.props['aria-label'] === 'Selected pose: Arms crossed')).toHaveLength(1);
@@ -453,13 +453,13 @@ describe('quick pose selection', () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';
     const saved = new Map([['aipose:remote-task', JSON.stringify({ id, key: 'request-key-1' })]]);
     const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => { saved.set(key, value); }, removeItem: (key: string) => { saved.delete(key); } };
-    const callbacks: Array<() => void> = [];
+    const pollCallbacks: Array<() => void> = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', storage);
-    vi.stubGlobal('window', { setTimeout: (fn: () => void) => { callbacks.push(fn); return callbacks.length; }, clearTimeout: () => {} });
+    vi.stubGlobal('window', { setTimeout: (fn: () => void, delay?: number) => { if (delay === 2500) pollCallbacks.push(fn); return pollCallbacks.length; }, clearTimeout: () => {} });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id, status: 'succeeded', resultUrl: `/api/pose/jobs/${id}/result` }), { headers: { 'content-type': 'application/json' } })));
     await act(() => { renderer = create(createElement(Harness, { initial: poses.find((pose) => pose.id === 'neutral-stance')! })); });
-    await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { pollCallbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     await act(() => renderer!.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[1]!.props.onClick());
     await act(() => renderer!.unmount()); renderer = undefined;
     await act(() => { renderer = create(createElement(Harness)); });
@@ -480,13 +480,13 @@ describe('quick pose selection', () => {
 
   it('keeps the previous link on the current page when tab storage is unavailable', async () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';
-    const callbacks: Array<() => void> = [];
+    const pollCallbacks: Array<() => void> = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: (key: string) => key === 'aipose:remote-task' ? JSON.stringify({ id }) : null, setItem: () => { throw new Error('blocked'); }, removeItem: () => {} });
-    vi.stubGlobal('window', { setTimeout: (fn: () => void) => { callbacks.push(fn); return callbacks.length; }, clearTimeout: () => {} });
+    vi.stubGlobal('window', { setTimeout: (fn: () => void, delay?: number) => { if (delay === 2500) pollCallbacks.push(fn); return pollCallbacks.length; }, clearTimeout: () => {} });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id, status: 'succeeded', resultUrl: `/api/pose/jobs/${id}/result` }), { headers: { 'content-type': 'application/json' } })));
     await act(() => { renderer = create(createElement(Harness, { initial: poses.find((pose) => pose.id === 'neutral-stance')! })); });
-    await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { pollCallbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     await act(() => renderer!.root.findAll((node) => node.type === 'button' && node.props.className === 'pg-preview__quick-pose')[1]!.props.onClick());
     expect(renderer!.root.findAll((node) => node.type === 'button' && node.children.includes('Download previous result ↓'))).toHaveLength(1);
     expect(poseNetworkCalls()).toHaveLength(1);
@@ -495,13 +495,13 @@ describe('quick pose selection', () => {
   it('lets the visitor retry a failed result preview without creating another generation', async () => {
     const id = '01234567-89ab-4cde-8fab-0123456789ab';
     const saved = JSON.stringify({ id, key: 'request-key-1' });
-    const callbacks: Array<() => void> = [];
+    const pollCallbacks: Array<() => void> = [];
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('sessionStorage', { getItem: () => saved, setItem: () => {}, removeItem: () => {} });
-    vi.stubGlobal('window', { setTimeout: (fn: () => void) => { callbacks.push(fn); return callbacks.length; }, clearTimeout: () => {} });
+    vi.stubGlobal('window', { setTimeout: (fn: () => void, delay?: number) => { if (delay === 2500) pollCallbacks.push(fn); return pollCallbacks.length; }, clearTimeout: () => {} });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id, status: 'succeeded', resultUrl: `/api/pose/jobs/${id}/result` }), { headers: { 'content-type': 'application/json' } })));
     await act(() => { renderer = create(createElement(Harness)); });
-    await act(async () => { callbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { pollCallbacks[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const app = renderer!;
     const result = () => app.root.find((node) => node.type === 'img' && node.props.alt === 'Your generated pose image');
     expect(result().props.src).toBe(`/api/pose/jobs/${id}/result`);

@@ -6,6 +6,7 @@ import {
   admitTrialPoseRequest,
   poseIpPrefixHash,
   poseTrialQuota,
+  TRIAL_BUDGET_ROW_FILTER,
   TRIAL_NON_COST_FAILURE_CODES,
 } from '../src/site/pose-admission.server';
 
@@ -376,5 +377,141 @@ describe('pose admission in D1', () => {
       ipHash: '8'.repeat(64),
     });
     expect(otherTrial.kind).toBe('accepted');
+  });
+
+  it('evaluates TRIAL_BUDGET_ROW_FILTER fail-closed across every SQL NULL and failure edge case', async () => {
+    const cases: Array<{
+      label: string;
+      userId: string | null;
+      status: string | null;
+      upstreamJobId: string | null;
+      errorCode: string | null;
+      expectedCounted: boolean;
+    }> = [
+      {
+        label: 'failed + NULL upstream_job_id + NULL error_code must be counted',
+        userId: null,
+        status: 'failed',
+        upstreamJobId: null,
+        errorCode: null,
+        expectedCounted: true,
+      },
+      {
+        label: 'NULL status + NULL upstream_job_id + NULL error_code must be counted',
+        userId: null,
+        status: null,
+        upstreamJobId: null,
+        errorCode: null,
+        expectedCounted: true,
+      },
+      {
+        label: 'NULL status + NULL upstream_job_id + allowlisted error_code must be counted',
+        userId: null,
+        status: null,
+        upstreamJobId: null,
+        errorCode: 'workflow_dispatch_failed',
+        expectedCounted: true,
+      },
+      {
+        label: 'failed + non-null upstream_job_id + allowlisted error_code must be counted',
+        userId: null,
+        status: 'failed',
+        upstreamJobId: 'job_1',
+        errorCode: 'workflow_dispatch_failed',
+        expectedCounted: true,
+      },
+      {
+        label: 'failed + NULL upstream_job_id + submit_outcome_unknown must be counted',
+        userId: null,
+        status: 'failed',
+        upstreamJobId: null,
+        errorCode: 'submit_outcome_unknown',
+        expectedCounted: true,
+      },
+      {
+        label: 'unknown status + NULL upstream_job_id + NULL error_code must be counted',
+        userId: null,
+        status: 'unknown',
+        upstreamJobId: null,
+        errorCode: null,
+        expectedCounted: true,
+      },
+      {
+        label: 'paid row (user_id IS NOT NULL) is excluded from free trial budget',
+        userId: 'user_paid_1',
+        status: 'accepted',
+        upstreamJobId: null,
+        errorCode: null,
+        expectedCounted: false,
+      },
+      ...TRIAL_NON_COST_FAILURE_CODES.map((code) => ({
+        label: `failed + NULL upstream_job_id + ${code} is excluded`,
+        userId: null,
+        status: 'failed',
+        upstreamJobId: null,
+        errorCode: code,
+        expectedCounted: false,
+      })),
+    ];
+
+    for (const testCase of cases) {
+      const row = await env.DB.prepare(
+        `SELECT count(*) AS count
+         FROM (SELECT ? AS user_id, ? AS status, ? AS upstream_job_id, ? AS error_code)
+         WHERE ${TRIAL_BUDGET_ROW_FILTER}`,
+      )
+        .bind(testCase.userId, testCase.status, testCase.upstreamJobId, testCase.errorCode)
+        .first<{ count: number }>();
+      expect(row?.count, testCase.label).toBe(testCase.expectedCounted ? 1 : 0);
+    }
+
+    // Also verify directly against real pose_requests rows through poseTrialQuota + admitTrialPoseRequest:
+    // a failed row with NULL error_code, a post-submit failed row with workflow_dispatch_failed,
+    // and an unknown row with NULL error_code must consume all 3 owner slots fail-closed.
+    const nowMs = Date.UTC(2066, 0, 10);
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const ownerId = `owner_${crypto.randomUUID()}`;
+    const ipHash = '7'.repeat(64);
+    const inputDigest = 'e'.repeat(64);
+    const realRows: Array<{ status: string; upstreamJobId: string | null; errorCode: string | null }> = [
+      { status: 'failed', upstreamJobId: null, errorCode: null },
+      { status: 'failed', upstreamJobId: 'job_1', errorCode: 'workflow_dispatch_failed' },
+      { status: 'unknown', upstreamJobId: null, errorCode: null },
+    ];
+    for (const [index, row] of realRows.entries()) {
+      await env.DB.prepare(
+        `INSERT INTO pose_requests (id, owner_id, request_key, input_digest, day, ip_hash, status, created_at, upstream_job_id, error_code, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      )
+        .bind(
+          crypto.randomUUID(),
+          ownerId,
+          `null-edge-${index}-${crypto.randomUUID().slice(0, 8)}`,
+          inputDigest,
+          day,
+          ipHash,
+          row.status,
+          nowMs,
+          row.upstreamJobId,
+          row.errorCode,
+        )
+        .run();
+    }
+    expect(await poseTrialQuota(env.DB, { ownerId, ipHash, nowMs })).toEqual({
+      siteRemaining: 27,
+      ownerRemaining: 0,
+      ipRemaining: 1,
+    });
+    expect(
+      (
+        await admitTrialPoseRequest(env.DB, {
+          ownerId,
+          requestKey: 'blocked-after-null-error-code',
+          inputDigest,
+          nowMs,
+          ipHash,
+        })
+      ).kind,
+    ).toBe('limit');
   });
 });
