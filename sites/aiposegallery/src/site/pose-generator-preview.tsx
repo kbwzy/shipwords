@@ -12,6 +12,29 @@ import './pose-generator-preview.css';
 export type PoseChoice = PoseCrop & { name: string; prompt: string };
 export type LibraryPose = PoseChoice & { id: string; category: string; series: string; movementCategory?: string; searchTerms?: readonly string[]; alternateViews?: boolean; framing?: 'upper-body'; thumbnailSource?: string };
 export type PoseGeneratorHandle = { selectExternalPose: (pose: LibraryPose | null) => boolean };
+export function lockPageScroll(doc: Pick<Document, 'body' | 'documentElement'>, viewport: Pick<Window, 'scrollX' | 'scrollY' | 'scrollTo'>): () => void {
+  const { body, documentElement } = doc;
+  const scrollX = viewport.scrollX;
+  const scrollY = viewport.scrollY;
+  const bodyStyle = body.getAttribute('style');
+  const rootStyle = documentElement.getAttribute('style');
+  body.style.position = 'fixed';
+  body.style.top = `${-scrollY}px`;
+  body.style.left = `${-scrollX}px`;
+  body.style.width = '100%';
+  documentElement.style.overflow = 'hidden';
+
+  return () => {
+    if (bodyStyle === null) body.removeAttribute('style');
+    else body.setAttribute('style', bodyStyle);
+    if (rootStyle === null) documentElement.removeAttribute('style');
+    else documentElement.setAttribute('style', rootStyle);
+    documentElement.style.scrollBehavior = 'auto';
+    viewport.scrollTo(scrollX, scrollY);
+    if (rootStyle === null) documentElement.removeAttribute('style');
+    else documentElement.setAttribute('style', rootStyle);
+  };
+}
 const QUICK_POSES = [
   { id: 'neutral-stance', label: 'Standing' },
   { id: 'standing-arms-crossed', label: 'Arms crossed' },
@@ -249,8 +272,18 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   useEffect(() => {
     const dialog = libraryDialog.current;
     if (!dialog) return;
-    if (libraryOpen && !dialog.open) dialog.showModal();
-    else if (!libraryOpen && dialog.open) dialog.close();
+    if (!libraryOpen) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+
+    const restorePageScroll = lockPageScroll(document, window);
+    if (!dialog.open) dialog.showModal();
+
+    return () => {
+      if (dialog.open) dialog.close();
+      restorePageScroll();
+    };
   }, [libraryOpen]);
 
   const librarySeriesList = ['All', ...new Set(library.map((pose) => pose.series))];
