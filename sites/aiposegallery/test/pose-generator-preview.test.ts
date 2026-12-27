@@ -1,7 +1,49 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { canSubmitPoseInput, createPoseApi, createPoseForm, isPoseJobPending, poseResultUrl, PoseGeneratorPreview, parseSavedPoseTask, shouldPollPoseJob, retryPoseInput } from '../src/site/pose-generator-preview';
+import { canSubmitPoseInput, createPoseApi, createPoseForm, isPoseJobPending, lockPageScroll, poseResultUrl, PoseGeneratorPreview, parseSavedPoseTask, shouldPollPoseJob, retryPoseInput } from '../src/site/pose-generator-preview';
+
+describe('pose library page scroll lock', () => {
+  it('locks the backdrop and restores the exact prior styles and scroll position', () => {
+    const makeElement = (initialStyle: string | null) => {
+      let styleAttribute = initialStyle;
+      const style = { position: '', top: '', left: '', width: '', overflow: '', scrollBehavior: '', cssText: initialStyle ?? '' };
+      const parse = (value: string) => {
+        for (const key of ['position', 'top', 'left', 'width', 'overflow', 'scrollBehavior'] as const) style[key] = '';
+        style.cssText = value;
+        for (const declaration of value.split(';')) {
+          const [name, raw] = declaration.split(':');
+          const field = name?.trim().replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()) as keyof typeof style;
+          if (field in style && raw !== undefined) style[field] = raw.trim();
+        }
+      };
+      return {
+        style,
+        getAttribute: (name: string) => name === 'style' ? styleAttribute : null,
+        setAttribute: (name: string, value: string) => { if (name === 'style') { styleAttribute = value; parse(value); } },
+        removeAttribute: (name: string) => { if (name === 'style') { styleAttribute = null; parse(''); } },
+      };
+    };
+    const body = makeElement('color: red');
+    const documentElement = makeElement('scroll-behavior: smooth');
+    const viewport = { scrollX: 12, scrollY: 940, scrollTo: vi.fn() };
+    const restore = lockPageScroll(
+      { body, documentElement } as unknown as Pick<Document, 'body' | 'documentElement'>,
+      viewport as unknown as Pick<Window, 'scrollX' | 'scrollY' | 'scrollTo'>,
+    );
+
+    expect(body.style).toMatchObject({ position: 'fixed', top: '-940px', left: '-12px', width: '100%' });
+    expect(documentElement.style.overflow).toBe('hidden');
+    restore();
+
+    expect(body.getAttribute('style')).toBe('color: red');
+    expect(body.style).toMatchObject({ position: '', top: '', left: '', width: '' });
+    expect(documentElement.getAttribute('style')).toBe('scroll-behavior: smooth');
+    expect(documentElement.style).toMatchObject({ overflow: '', scrollBehavior: 'smooth' });
+    expect(documentElement.style.scrollBehavior).toBe('smooth');
+    expect(viewport.scrollTo).toHaveBeenCalledWith(12, 940);
+  });
+});
 
 describe('pose workspace API', () => {
   it('marks the entire workspace as masked for session replay before user images render', () => {
