@@ -37,7 +37,9 @@ describe('pose library page scroll lock', () => {
     restore();
 
     expect(body.getAttribute('style')).toBe('color: red');
+    expect(body.style).toMatchObject({ position: '', top: '', left: '', width: '' });
     expect(documentElement.getAttribute('style')).toBe('scroll-behavior: smooth');
+    expect(documentElement.style).toMatchObject({ overflow: '', scrollBehavior: 'smooth' });
     expect(documentElement.style.scrollBehavior).toBe('smooth');
     expect(viewport.scrollTo).toHaveBeenCalledWith(12, 940);
   });
