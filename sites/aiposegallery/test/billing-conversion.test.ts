@@ -909,3 +909,172 @@ it('never interrupts pricing open, sign-in, or checkout when gtag throws', async
   await act(() => billing.openSignIn.mock.calls[0]![0]());
   expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_40', '/pose-generator#create');
 });
+
+async function mountRealSignInPanel(onDone: () => void) {
+  const signInMod = await vi.importActual<typeof import('../src/site/sign-in')>('../src/site/sign-in');
+  Object.assign(window, {
+    google: {
+      accounts: {
+        id: {
+          initialize: vi.fn((opts: { callback: (response: { credential: string }) => Promise<void> }) => {
+            capturedGoogleCallback = opts.callback;
+          }),
+          renderButton: vi.fn(),
+          prompt: vi.fn(),
+          cancel: vi.fn(),
+        },
+      },
+    },
+  });
+  billing.loaderData = { googleClientId: 'test-google-client', emailOtpEnabled: true };
+  await act(async () => {
+    app = create(createElement(signInMod.SignInPanel, { onDone }), {
+      createNodeMock: () => ({ clientWidth: 300 }),
+    });
+  });
+  expect(capturedGoogleCallback).toBeTypeOf('function');
+}
+
+async function advanceSignInToOtpStep() {
+  billing.sendVerificationOtp.mockResolvedValueOnce({});
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: 'artist@example.test' } });
+  });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: '123456' } });
+  });
+}
+
+it('tracks sign_in_failed and rethrows the exact error when Google auth.$fetch rejects or throws', async () => {
+  const onDone = vi.fn();
+  await mountRealSignInPanel(onDone);
+
+  const rejectError = new Error('Google callback network failure');
+  billing.authFetch.mockRejectedValueOnce(rejectError);
+  let caughtReject: unknown;
+  await act(async () => {
+    try {
+      await capturedGoogleCallback!({ credential: 'fake-id-token' });
+    } catch (err) {
+      caughtReject = err;
+    }
+  });
+  expect(caughtReject).toBe(rejectError);
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'google' }]]);
+  expect(onDone).not.toHaveBeenCalled();
+  expect(billing.notify).not.toHaveBeenCalled();
+  expect(billing.track).not.toHaveBeenCalled();
+  expect(app!.root.findAllByProps({ className: 'error' })).toHaveLength(0);
+
+  gtag.mockClear();
+  const syncError = new Error('Google callback sync throw');
+  billing.authFetch.mockImplementationOnce(() => {
+    throw syncError;
+  });
+  let caughtSync: unknown;
+  await act(async () => {
+    try {
+      await capturedGoogleCallback!({ credential: 'fake-id-token' });
+    } catch (err) {
+      caughtSync = err;
+    }
+  });
+  expect(caughtSync).toBe(syncError);
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'google' }]]);
+  expect(onDone).not.toHaveBeenCalled();
+  expect(billing.notify).not.toHaveBeenCalled();
+  expect(billing.track).not.toHaveBeenCalled();
+  expect(app!.root.findAllByProps({ className: 'error' })).toHaveLength(0);
+});
+
+it('tracks sign_in_failed and rethrows the exact error when email OTP sign-in rejects or throws', async () => {
+  const onDone = vi.fn();
+  await mountRealSignInPanel(onDone);
+  await advanceSignInToOtpStep();
+  gtag.mockClear();
+  billing.track.mockClear();
+
+  const rejectError = new Error('Email OTP network failure');
+  billing.signInEmailOtp.mockRejectedValueOnce(rejectError);
+  let caughtReject: unknown;
+  await act(async () => {
+    try {
+      await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+    } catch (err) {
+      caughtReject = err;
+    }
+  });
+  expect(caughtReject).toBe(rejectError);
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'email' }]]);
+  expect(onDone).not.toHaveBeenCalled();
+  expect(billing.track).not.toHaveBeenCalled();
+
+  gtag.mockClear();
+  const syncError = new Error('Email OTP sync throw');
+  billing.signInEmailOtp.mockImplementationOnce(() => {
+    throw syncError;
+  });
+  let caughtSync: unknown;
+  await act(async () => {
+    try {
+      await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+    } catch (err) {
+      caughtSync = err;
+    }
+  });
+  expect(caughtSync).toBe(syncError);
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'email' }]]);
+  expect(onDone).not.toHaveBeenCalled();
+  expect(billing.track).not.toHaveBeenCalled();
+});
+
+it('emits only sign_in and propagates error when Google afterGoogle callback throws', async () => {
+  const callbackError = new Error('afterGoogle failure');
+  const onDone = vi.fn(() => {
+    throw callbackError;
+  });
+  await mountRealSignInPanel(onDone);
+
+  billing.authFetch.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  let caught: unknown;
+  await act(async () => {
+    try {
+      await capturedGoogleCallback!({ credential: 'fake-id-token' });
+    } catch (err) {
+      caught = err;
+    }
+  });
+  expect(caught).toBe(callbackError);
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(billing.notify).toHaveBeenCalledExactlyOnceWith('$sessionSignal');
+  expect(billing.track).toHaveBeenCalledExactlyOnceWith('sign_in', { method: 'google' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in', { method: 'google' }]]);
+});
+
+it('emits only sign_in and propagates error when email OTP onDone callback throws', async () => {
+  const callbackError = new Error('onDone failure');
+  const onDone = vi.fn(() => {
+    throw callbackError;
+  });
+  await mountRealSignInPanel(onDone);
+  await advanceSignInToOtpStep();
+  gtag.mockClear();
+  billing.track.mockClear();
+
+  billing.signInEmailOtp.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  let caught: unknown;
+  await act(async () => {
+    try {
+      await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+    } catch (err) {
+      caught = err;
+    }
+  });
+  expect(caught).toBe(callbackError);
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(billing.track).toHaveBeenCalledExactlyOnceWith('sign_in', { method: 'email' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in', { method: 'email' }]]);
+});
