@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { authClient } from '~/lib/auth';
+import { trackSignInOpen, trackSignInResult } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 
@@ -14,6 +15,7 @@ let pending: (() => void) | null = null;
 export function openSignIn(then?: () => void, source = 'nav') {
   pending = then ?? null;
   track('sign_in_open', { source });
+  trackSignInOpen(source);
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
@@ -31,6 +33,16 @@ type Gsi = {
 let gsiReady: Promise<Gsi> | null = null;
 let afterGoogle: (ok: boolean) => void = () => undefined;
 
+/** Records sign_in_failed if the auth request itself throws or rejects, then rethrows unchanged. */
+async function runAuthRequest<T>(method: 'google' | 'email', request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (err) {
+    trackSignInResult(false, method);
+    throw err;
+  }
+}
+
 function googleIdentity(clientId: string): Promise<Gsi> {
   gsiReady ??= loadGsi().then((gsi) => {
     gsi.initialize({
@@ -40,12 +52,15 @@ function googleIdentity(clientId: string): Promise<Gsi> {
       itp_support: true,
       callback: async ({ credential }: { credential: string }) => {
         const auth = authClient(clientId);
-        const result = await auth.$fetch('/one-tap/callback', {
-          method: 'POST',
-          body: { idToken: credential },
-        });
+        const result = await runAuthRequest('google', () =>
+          auth.$fetch('/one-tap/callback', {
+            method: 'POST',
+            body: { idToken: credential },
+          }),
+        );
         if (!result.error) auth.$store.notify('$sessionSignal');
         track(result.error ? 'sign_in_failed' : 'sign_in', { method: 'google' });
+        trackSignInResult(!result.error, 'google');
         afterGoogle(!result.error);
       },
     });
@@ -189,9 +204,10 @@ export function SignInPanel({ onDone }: { onDone: () => void }) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await auth.signIn.emailOtp({ email, otp });
+    const result = await runAuthRequest('email', () => auth.signIn.emailOtp({ email, otp }));
     setBusy(false);
     track(result.error ? 'sign_in_failed' : 'sign_in', { method: 'email' });
+    trackSignInResult(!result.error, 'email');
     if (result.error) setError(result.error.message ?? m.common_sign_in_invalid_code());
     else onDone();
   }

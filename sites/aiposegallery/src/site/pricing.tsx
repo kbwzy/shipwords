@@ -3,7 +3,7 @@ import type { Product } from '@shipwords/core/site';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { authClient } from '~/lib/auth';
-import { type CheckoutSource, trackCheckoutStart, trackPoseStarterCheckout } from '~/lib/billing-analytics';
+import { type CheckoutSource, trackCheckoutStart, trackCheckoutStep, trackPricingOpen } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
@@ -17,6 +17,7 @@ type PricingOptions = { poseId?: string };
 
 export function openPricing(source: string, options?: PricingOptions) {
   track('pricing_open', { source });
+  trackPricingOpen(source);
   const pose = options?.poseId;
   const search = pose && /^[a-z0-9-]+$/.test(pose) ? `?${new URLSearchParams({ pose })}` : '';
   const returnPath = source === 'pose_continuation' ? `/pose-generator${search}#create` : undefined;
@@ -112,11 +113,11 @@ export function Plans({
       const { url } = await postJson<{ url: string }>('/api/billing/checkout', { productId, returnPath });
       if (typeof url !== 'string' || !url.trim()) throw new Error('Checkout did not return a payment link.');
       created = true;
-      if (productId === 'pack_5') trackPoseStarterCheckout('checkout_created');
+      trackCheckoutStep('checkout_created', source, productId);
       if (popup && !popup.closed) popup.location.replace(url);
       else setCheckoutLink(url);
     } catch (cause) {
-      if (!created && productId === 'pack_5') trackPoseStarterCheckout('checkout_create_failed');
+      if (!created) trackCheckoutStep('checkout_create_failed', source, productId);
       popup?.close();
       setPoseError(cause instanceof Error ? cause.message : 'Checkout failed');
     } finally {
@@ -134,13 +135,13 @@ export function Plans({
       else void checkout(productId, RESUME_PATH);
     };
     if (session.data) start();
-    else if (poseReturnPath && productId === 'pack_5') {
-      trackPoseStarterCheckout('checkout_login_prompted');
+    else {
+      trackCheckoutStep('checkout_login_prompted', source, productId);
       openSignIn(() => {
-        trackPoseStarterCheckout('checkout_login_completed');
+        trackCheckoutStep('checkout_login_completed', source, productId);
         start();
       }, 'checkout');
-    } else openSignIn(start, 'checkout');
+    }
   }
 
   useEffect(() => {

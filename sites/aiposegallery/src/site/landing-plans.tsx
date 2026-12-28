@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useCheckout } from '@shipwords/core/react/account';
 import type { Product } from '@shipwords/core/site';
 import { authClient } from '~/lib/auth';
-import { trackCheckoutStart } from '~/lib/billing-analytics';
+import { trackCheckoutStart, trackCheckoutStep } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
@@ -58,7 +58,13 @@ export function LandingPlans({
       void checkout(product.id, RESUME_PATH);
     };
     if (session.data) start();
-    else openSignIn(start, 'checkout');
+    else {
+      trackCheckoutStep('checkout_login_prompted', source, product.id);
+      openSignIn(() => {
+        trackCheckoutStep('checkout_login_completed', source, product.id);
+        start();
+      }, 'checkout');
+    }
   }
 
   return (

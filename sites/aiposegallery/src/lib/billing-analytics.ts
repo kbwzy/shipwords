@@ -1,15 +1,98 @@
 import site from '../../site.config';
 
 export type CheckoutSource = 'section' | 'pricing_page' | 'pricing_section' | 'dialog' | 'pose_continuation';
+export type NormalizedCheckoutSource = CheckoutSource | 'other';
+export type CheckoutPack = 'starter' | 'studio' | 'pro' | 'other';
+export type PricingOpenSource =
+  | 'pose_continuation'
+  | 'account'
+  | 'dialog'
+  | 'section'
+  | 'pricing_page'
+  | 'pricing_section'
+  | 'other';
+export type SignInOpenSource = 'nav' | 'checkout' | 'other';
+export type SignInMethod = 'google' | 'email';
 
-export function trackCheckoutStart(source: CheckoutSource): void {
-  sendBillingEvent('checkout_start', { source });
+export const ALLOWED_CHECKOUT_SOURCES: ReadonlySet<string> = new Set<CheckoutSource>([
+  'section',
+  'pricing_page',
+  'pricing_section',
+  'dialog',
+  'pose_continuation',
+]);
+
+export const ALLOWED_PRICING_OPEN_SOURCES: ReadonlySet<string> = new Set([
+  'pose_continuation',
+  'account',
+  'dialog',
+  'section',
+  'pricing_page',
+  'pricing_section',
+]);
+
+export const ALLOWED_SIGN_IN_OPEN_SOURCES: ReadonlySet<string> = new Set(['nav', 'checkout']);
+
+const ALLOWED_SIGN_IN_METHODS: ReadonlySet<string> = new Set<SignInMethod>(['google', 'email']);
+
+const PACK_BY_PRODUCT_ID = new Map<string, Exclude<CheckoutPack, 'other'>>([
+  ['pack_5', 'starter'],
+  ['pack_15', 'studio'],
+  ['pack_40', 'pro'],
+]);
+
+export function normalizeCheckoutSource(source: unknown): NormalizedCheckoutSource {
+  return typeof source === 'string' && ALLOWED_CHECKOUT_SOURCES.has(source) ? (source as CheckoutSource) : 'other';
 }
 
-type PoseCheckoutStep = 'checkout_login_prompted' | 'checkout_login_completed' | 'checkout_created' | 'checkout_create_failed';
+export function normalizeCheckoutPack(productId: unknown): CheckoutPack {
+  return typeof productId === 'string' ? (PACK_BY_PRODUCT_ID.get(productId) ?? 'other') : 'other';
+}
 
-export function trackPoseStarterCheckout(step: PoseCheckoutStep): void {
-  sendBillingEvent(step, { source: 'pose_continuation', pack: 'starter' });
+export function normalizePricingOpenSource(source: unknown): PricingOpenSource {
+  return typeof source === 'string' && ALLOWED_PRICING_OPEN_SOURCES.has(source)
+    ? (source as PricingOpenSource)
+    : 'other';
+}
+
+export function normalizeSignInOpenSource(source: unknown): SignInOpenSource {
+  return typeof source === 'string' && ALLOWED_SIGN_IN_OPEN_SOURCES.has(source)
+    ? (source as SignInOpenSource)
+    : 'other';
+}
+
+export function trackPricingOpen(source: unknown): void {
+  sendBillingEvent('pricing_open', { source: normalizePricingOpenSource(source) });
+}
+
+export function trackSignInOpen(source: unknown): void {
+  sendBillingEvent('sign_in_open', { source: normalizeSignInOpenSource(source) });
+}
+
+export function trackSignInResult(ok: boolean, method: SignInMethod): void {
+  if (!ALLOWED_SIGN_IN_METHODS.has(method)) return;
+  sendBillingEvent(ok ? 'sign_in' : 'sign_in_failed', { method });
+}
+
+export function trackCheckoutStart(source: CheckoutSource): void {
+  sendBillingEvent('checkout_start', { source: normalizeCheckoutSource(source) });
+}
+
+export type CheckoutFunnelStep =
+  | 'checkout_login_prompted'
+  | 'checkout_login_completed'
+  | 'checkout_created'
+  | 'checkout_create_failed';
+
+export function trackCheckoutStep(step: CheckoutFunnelStep, source: CheckoutSource | string, productId: string): void {
+  sendBillingEvent(step, {
+    source: normalizeCheckoutSource(source),
+    pack: normalizeCheckoutPack(productId),
+  });
+}
+
+export function trackPoseStarterCheckout(step: CheckoutFunnelStep): void {
+  trackCheckoutStep(step, 'pose_continuation', 'pack_5');
 }
 
 export interface PurchaseOrder {
@@ -82,7 +165,15 @@ function sendOncePerOrder(
   }
 }
 
-type BillingEventName = 'checkout_start' | 'payment_confirmed' | 'purchase' | PoseCheckoutStep;
+type BillingEventName =
+  | 'pricing_open'
+  | 'sign_in_open'
+  | 'sign_in'
+  | 'sign_in_failed'
+  | 'checkout_start'
+  | 'payment_confirmed'
+  | 'purchase'
+  | CheckoutFunnelStep;
 
 function sendBillingEvent(name: BillingEventName, params: Record<string, unknown>): boolean {
   if (typeof window === 'undefined') return false;
