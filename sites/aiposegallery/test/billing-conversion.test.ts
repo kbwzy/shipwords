@@ -9,6 +9,12 @@ const billing = vi.hoisted(() => ({
   paid: vi.fn(),
   refresh: vi.fn(),
   postJson: vi.fn(),
+  track: vi.fn(),
+  authFetch: vi.fn(),
+  notify: vi.fn(),
+  sendVerificationOtp: vi.fn(),
+  signInEmailOtp: vi.fn(),
+  loaderData: {} as { googleClientId?: string | null; emailOtpEnabled?: boolean },
   signedIn: true,
   search: { order: 'test-order', next: '/pose-generator#create' },
 }));
@@ -21,13 +27,28 @@ vi.mock('@shipwords/core/react/account', () => ({
 }));
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: object) => ({ options, useSearch: () => billing.search }),
-  getRouteApi: () => ({ useLoaderData: () => ({}) }),
+  getRouteApi: () => ({ useLoaderData: () => billing.loaderData }),
   Link: 'a',
 }));
-vi.mock('~/lib/auth', () => ({ authClient: () => ({ useSession: () => ({ data: billing.signedIn }) }) }));
+vi.mock('~/lib/auth', () => ({
+  authClient: () => ({
+    useSession: () => ({ data: billing.signedIn }),
+    $fetch: billing.authFetch,
+    $store: { notify: billing.notify },
+    emailOtp: { sendVerificationOtp: billing.sendVerificationOtp },
+    signIn: { emailOtp: billing.signInEmailOtp },
+  }),
+}));
 vi.mock('~/site/sign-in', () => ({ openSignIn: billing.openSignIn }));
-vi.mock('~/lib/track', () => ({ track: vi.fn() }));
+vi.mock('~/lib/track', () => ({ track: billing.track }));
 
+import {
+  normalizeCheckoutPack,
+  normalizeCheckoutSource,
+  normalizePricingOpenSource,
+  normalizeSignInOpenSource,
+  trackSignInResult,
+} from '../src/lib/billing-analytics';
 import { Route as BillingReturn } from '../src/routes/billing/return';
 import { Route as PricingPage } from '../src/routes/pricing';
 import { LandingPlans } from '../src/site/landing-plans';
@@ -43,14 +64,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   storage.clear();
   billing.signedIn = true;
+  billing.loaderData = {};
   billing.search = { order: 'test-order', next: '/pose-generator#create' };
   fetchMock.mockReset();
+  gtag.mockReset();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('window', {
     gtag,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
     location: { origin: 'https://example.test', assign },
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -116,13 +140,17 @@ it.each([
   const ageGate = app!.root.findByType('input');
   await act(() => ageGate.props.onChange({ target: { checked: true } }));
   await act(() => app!.root.findAllByType('button')[0].props.onClick());
-  expect(gtag).not.toHaveBeenCalled();
+  expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source, pack: 'starter' }]]);
   expect(billing.checkout).not.toHaveBeenCalled();
   expect(billing.openSignIn).toHaveBeenCalledOnce();
 
   await act(() => billing.openSignIn.mock.calls[0][0]());
   expect(billing.checkout).toHaveBeenCalledOnce();
-  expect(gtag).toHaveBeenCalledExactlyOnceWith('event', 'checkout_start', { source });
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'checkout_login_prompted', { source, pack: 'starter' }],
+    ['event', 'checkout_login_completed', { source, pack: 'starter' }],
+    ['event', 'checkout_start', { source }],
+  ]);
 });
 
 it.each([
@@ -202,6 +230,7 @@ it.each([true, false])(
       returnPath: '/pose-generator?pose=tree-pose#create',
     });
     expect(gtag.mock.calls).toEqual([
+      ['event', 'pricing_open', { source: 'pose_continuation' }],
       ['event', 'checkout_start', { source: 'pose_continuation' }],
       ['event', 'checkout_created', { source: 'pose_continuation', pack: 'starter' }],
     ]);
@@ -542,3 +571,341 @@ it.each([
     expect(assign).toHaveBeenCalledExactlyOnceWith('/pose-generator#create');
   },
 );
+
+it.each([
+  { buttonIndex: 0, productId: 'pack_5', pack: 'starter' },
+  { buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+] as const)(
+  'tracks guest Buy through login completion and checkout creation for $productId ($pack)',
+  async ({ buttonIndex, productId, pack }) => {
+    billing.signedIn = false;
+    billing.postJson.mockResolvedValueOnce({ url: 'https://checkout.example.test/session' });
+    Object.assign(window, { open: vi.fn(() => null) });
+    await act(() => {
+      app = create(
+        createElement(Plans, { source: 'pose_continuation', poseReturnPath: '/pose-generator#create' }),
+      );
+    });
+
+    await act(() => app!.root.findAllByType('button')[buttonIndex].props.onClick());
+    const fields = { source: 'pose_continuation', pack };
+    expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', fields]]);
+    expect(billing.openSignIn).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'checkout');
+    expect(billing.postJson).not.toHaveBeenCalled();
+
+    await act(async () => {
+      billing.openSignIn.mock.calls[0]![0]();
+    });
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId,
+      returnPath: '/pose-generator#create',
+    });
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'checkout_login_prompted', fields],
+      ['event', 'checkout_login_completed', fields],
+      ['event', 'checkout_start', { source: 'pose_continuation' }],
+      ['event', 'checkout_created', fields],
+    ]);
+  },
+);
+
+it.each([
+  { buttonIndex: 0, productId: 'pack_5', pack: 'starter' },
+  { buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+] as const)(
+  'tracks checkout_create_failed across all three packs ($productId)',
+  async ({ buttonIndex, productId, pack }) => {
+    billing.signedIn = true;
+    billing.postJson.mockRejectedValueOnce(new Error('Provider unavailable'));
+    Object.assign(window, { open: vi.fn(() => null) });
+    await act(() => {
+      app = create(
+        createElement(Plans, { source: 'pose_continuation', poseReturnPath: '/pose-generator#create' }),
+      );
+    });
+
+    await act(async () => {
+      app!.root.findAllByType('button')[buttonIndex].props.onClick();
+    });
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId,
+      returnPath: '/pose-generator#create',
+    });
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'checkout_start', { source: 'pose_continuation' }],
+      ['event', 'checkout_create_failed', { source: 'pose_continuation', pack }],
+    ]);
+  },
+);
+
+it.each([
+  { buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+] as const)(
+  'tracks guest Buy in standard Plans dialog for $productId ($pack)',
+  async ({ buttonIndex, productId, pack }) => {
+    billing.signedIn = false;
+    await act(() => {
+      app = create(createElement(Plans, { source: 'dialog' }));
+    });
+    await act(() => app!.root.findAllByType('button')[buttonIndex].props.onClick());
+    expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source: 'dialog', pack }]]);
+    expect(billing.checkout).not.toHaveBeenCalled();
+
+    await act(() => billing.openSignIn.mock.calls[0]![0]());
+    expect(billing.checkout).toHaveBeenCalledExactlyOnceWith(productId, '/pose-generator#create');
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'checkout_login_prompted', { source: 'dialog', pack }],
+      ['event', 'checkout_login_completed', { source: 'dialog', pack }],
+      ['event', 'checkout_start', { source: 'dialog' }],
+    ]);
+  },
+);
+
+it.each([
+  { Component: PricingPage.options.component!, source: 'pricing_page', buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { Component: PricingPage.options.component!, source: 'pricing_page', buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+  { Component: LandingPlans, source: 'pricing_section', buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { Component: LandingPlans, source: 'pricing_section', buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+] as const)(
+  'tracks LandingPlans guest login handoff for $source $productId ($pack)',
+  async ({ Component, source, buttonIndex, productId, pack }) => {
+    billing.signedIn = false;
+    await act(() => {
+      app = create(createElement(Component));
+    });
+    const ageGate = app!.root.findByType('input');
+    await act(() => ageGate.props.onChange({ target: { checked: true } }));
+    await act(() => app!.root.findAllByType('button')[buttonIndex].props.onClick());
+    expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source, pack }]]);
+    expect(billing.checkout).not.toHaveBeenCalled();
+    expect(billing.openSignIn).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'checkout');
+
+    await act(() => billing.openSignIn.mock.calls[0]![0]());
+    expect(billing.checkout).toHaveBeenCalledExactlyOnceWith(productId, '/pose-generator#create');
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'checkout_login_prompted', { source, pack }],
+      ['event', 'checkout_login_completed', { source, pack }],
+      ['event', 'checkout_start', { source }],
+    ]);
+  },
+);
+
+it('enforces the strict pricing_open source allowlist and excludes poseId/PII', () => {
+  const validSources = [
+    'pose_continuation',
+    'account',
+    'dialog',
+    'section',
+    'pricing_page',
+    'pricing_section',
+  ] as const;
+  for (const source of validSources) {
+    openPricing(source, { poseId: 'secret-pose-id' });
+  }
+  const invalidSources = [
+    'user@example.com',
+    'https://aiposegallery.com/private?token=123',
+    '__proto__',
+    'constructor',
+    'toString',
+    '',
+    'custom_user_prompt',
+  ];
+  for (const source of invalidSources) {
+    openPricing(source);
+  }
+  expect(gtag.mock.calls).toEqual([
+    ...validSources.map((source) => ['event', 'pricing_open', { source }]),
+    ...invalidSources.map(() => ['event', 'pricing_open', { source: 'other' }]),
+  ]);
+  expect(billing.track).toHaveBeenCalledWith('pricing_open', { source: 'pose_continuation' });
+  expect(normalizePricingOpenSource(null)).toBe('other');
+  expect(normalizePricingOpenSource(42)).toBe('other');
+  expect(normalizeCheckoutSource('user@example.com')).toBe('other');
+  expect(normalizeCheckoutSource('__proto__')).toBe('other');
+  expect(normalizeCheckoutPack('pack_5')).toBe('starter');
+  expect(normalizeCheckoutPack('pack_15')).toBe('studio');
+  expect(normalizeCheckoutPack('pack_40')).toBe('pro');
+  expect(normalizeCheckoutPack('pack_unknown')).toBe('other');
+  expect(normalizeCheckoutPack('__proto__')).toBe('other');
+  expect(normalizeCheckoutPack(null)).toBe('other');
+});
+
+let capturedGoogleCallback: ((response: { credential: string }) => Promise<void>) | undefined;
+
+it('enforces the strict sign_in_open source allowlist and tracks google/email sign-in results', async () => {
+  const signInMod = await vi.importActual<typeof import('../src/site/sign-in')>('../src/site/sign-in');
+
+  signInMod.openSignIn();
+  signInMod.openSignIn(undefined, 'checkout');
+  signInMod.openSignIn(undefined, 'other');
+  signInMod.openSignIn(undefined, 'user@example.com');
+  signInMod.openSignIn(undefined, 'https://evil.test/login');
+  signInMod.openSignIn(undefined, 'constructor');
+  signInMod.openSignIn(undefined, '__proto__');
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'sign_in_open', { source: 'nav' }],
+    ['event', 'sign_in_open', { source: 'checkout' }],
+    ['event', 'sign_in_open', { source: 'other' }],
+    ['event', 'sign_in_open', { source: 'other' }],
+    ['event', 'sign_in_open', { source: 'other' }],
+    ['event', 'sign_in_open', { source: 'other' }],
+    ['event', 'sign_in_open', { source: 'other' }],
+  ]);
+  expect(billing.track).toHaveBeenCalledWith('sign_in_open', { source: 'nav' });
+  expect(billing.track).toHaveBeenCalledWith('sign_in_open', { source: 'checkout' });
+  expect(normalizeSignInOpenSource(undefined)).toBe('other');
+  expect(normalizeSignInOpenSource(123)).toBe('other');
+
+  // Invalid sign-in method must never emit to gtag.
+  gtag.mockClear();
+  trackSignInResult(true, 'magic_link' as unknown as 'google');
+  expect(gtag).not.toHaveBeenCalled();
+
+  // Google callback: success and failure.
+  Object.assign(window, {
+    google: {
+      accounts: {
+        id: {
+          initialize: vi.fn((opts: { callback: (response: { credential: string }) => Promise<void> }) => {
+            capturedGoogleCallback = opts.callback;
+          }),
+          renderButton: vi.fn(),
+          prompt: vi.fn(),
+          cancel: vi.fn(),
+        },
+      },
+    },
+  });
+  billing.loaderData = { googleClientId: 'test-google-client', emailOtpEnabled: true };
+  const onDone = vi.fn();
+  await act(async () => {
+    app = create(createElement(signInMod.SignInPanel, { onDone }), {
+      createNodeMock: () => ({ clientWidth: 300 }),
+    });
+  });
+  expect(capturedGoogleCallback).toBeTypeOf('function');
+
+  billing.authFetch.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  await act(async () => {
+    await capturedGoogleCallback!({ credential: 'fake-id-token' });
+  });
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(billing.track).toHaveBeenCalledWith('sign_in', { method: 'google' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in', { method: 'google' }]]);
+
+  gtag.mockClear();
+  billing.authFetch.mockResolvedValueOnce({ error: { message: 'Token rejected' } });
+  await act(async () => {
+    await capturedGoogleCallback!({ credential: 'bad-id-token' });
+  });
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(billing.track).toHaveBeenCalledWith('sign_in_failed', { method: 'google' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'google' }]]);
+
+  // Email OTP verify: failure then success.
+  gtag.mockClear();
+  billing.sendVerificationOtp.mockResolvedValueOnce({});
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: 'artist@example.test' } });
+  });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: '123456' } });
+  });
+  billing.signInEmailOtp.mockResolvedValueOnce({ error: { message: 'Invalid code' } });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(billing.track).toHaveBeenCalledWith('sign_in_failed', { method: 'email' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in_failed', { method: 'email' }]]);
+
+  gtag.mockClear();
+  billing.signInEmailOtp.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  expect(onDone).toHaveBeenCalledTimes(2);
+  expect(billing.track).toHaveBeenCalledWith('sign_in', { method: 'email' });
+  expect(gtag.mock.calls).toEqual([['event', 'sign_in', { method: 'email' }]]);
+});
+
+it('never interrupts pricing open, sign-in, or checkout when gtag throws', async () => {
+  gtag.mockImplementation(() => {
+    throw new Error('gtag blocked');
+  });
+  const signInMod = await vi.importActual<typeof import('../src/site/sign-in')>('../src/site/sign-in');
+
+  // openPricing and openSignIn still dispatch their UI events.
+  expect(() => openPricing('pose_continuation', { poseId: 'tree-pose' })).not.toThrow();
+  expect(() => signInMod.openSignIn(undefined, 'checkout')).not.toThrow();
+  expect(window.dispatchEvent).toHaveBeenCalledTimes(2);
+
+  // Google and email sign-in still call onDone when gtag throws.
+  billing.loaderData = { googleClientId: 'test-google-client', emailOtpEnabled: true };
+  billing.authFetch.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  billing.sendVerificationOtp.mockResolvedValueOnce({});
+  billing.signInEmailOtp.mockResolvedValueOnce({ data: { user: { id: 'u1' } } });
+  const onDone = vi.fn();
+  await act(async () => {
+    app = create(createElement(signInMod.SignInPanel, { onDone }), {
+      createNodeMock: () => ({ clientWidth: 300 }),
+    });
+  });
+  expect(capturedGoogleCallback).toBeTypeOf('function');
+  await act(async () => {
+    await capturedGoogleCallback!({ credential: 'fake-id-token' });
+  });
+  expect(onDone).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: 'artist@example.test' } });
+  });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  await act(async () => {
+    app!.root.findByType('input').props.onChange({ target: { value: '123456' } });
+  });
+  await act(async () => {
+    await app!.root.findByType('form').props.onSubmit({ preventDefault: vi.fn() });
+  });
+  expect(onDone).toHaveBeenCalledTimes(2);
+  await act(() => app!.unmount());
+
+  // Plans guest Buy + checkoutForPose still completes when gtag throws.
+  billing.signedIn = false;
+  billing.postJson.mockResolvedValueOnce({ url: 'https://checkout.example.test/ok' });
+  Object.assign(window, { open: vi.fn(() => null) });
+  await act(() => {
+    app = create(
+      createElement(Plans, { source: 'pose_continuation', poseReturnPath: '/pose-generator#create' }),
+    );
+  });
+  await act(() => app!.root.findAllByType('button')[1].props.onClick());
+  expect(billing.openSignIn).toHaveBeenCalledOnce();
+  await act(async () => {
+    billing.openSignIn.mock.calls[0]![0]();
+  });
+  expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+    productId: 'pack_15',
+    returnPath: '/pose-generator#create',
+  });
+  await act(() => app!.unmount());
+
+  // LandingPlans guest Buy still completes when gtag throws.
+  billing.openSignIn.mockClear();
+  await act(() => {
+    app = create(createElement(LandingPlans));
+  });
+  await act(() => app!.root.findByType('input').props.onChange({ target: { checked: true } }));
+  await act(() => app!.root.findAllByType('button')[2].props.onClick());
+  expect(billing.openSignIn).toHaveBeenCalledOnce();
+  await act(() => billing.openSignIn.mock.calls[0]![0]());
+  expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_40', '/pose-generator#create');
+});
