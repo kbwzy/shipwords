@@ -4,7 +4,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const billing = vi.hoisted(() => ({
-  checkout: vi.fn(),
   openSignIn: vi.fn(),
   paid: vi.fn(),
   refresh: vi.fn(),
@@ -20,7 +19,6 @@ const billing = vi.hoisted(() => ({
 }));
 
 vi.mock('@shipwords/core/react/account', () => ({
-  useCheckout: () => ({ checkout: billing.checkout, pending: null, error: null }),
   postJson: billing.postJson,
   useAccount: () => ({ data: null, refresh: billing.refresh }),
   waitForOrder: billing.paid,
@@ -43,6 +41,7 @@ vi.mock('~/site/sign-in', () => ({ openSignIn: billing.openSignIn }));
 vi.mock('~/lib/track', () => ({ track: billing.track }));
 
 import {
+  type CheckoutSource,
   normalizeCheckoutPack,
   normalizeCheckoutSource,
   normalizePricingOpenSource,
@@ -53,6 +52,34 @@ import { Route as BillingReturn } from '../src/routes/billing/return';
 import { Route as PricingPage } from '../src/routes/pricing';
 import { LandingPlans } from '../src/site/landing-plans';
 import { openPricing, Plans, PricingDialog } from '../src/site/pricing';
+
+const CHECKOUT_URL = 'https://checkout.example.test/session';
+const PACK_CASES = [
+  { buttonIndex: 0, productId: 'pack_5', pack: 'starter' },
+  { buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
+  { buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+] as const;
+const GENERIC_ENTRIES = [
+  { entry: 'dialog', source: 'dialog', ageGate: false },
+  { entry: 'section', source: 'section', ageGate: false },
+  { entry: 'pricing_section', source: 'pricing_section', ageGate: true },
+  { entry: 'pricing_page', source: 'pricing_page', ageGate: true },
+] as const;
+
+async function mountGeneric(entry: (typeof GENERIC_ENTRIES)[number]) {
+  if (entry.entry === 'dialog' || entry.entry === 'section') {
+    await act(() => {
+      app = create(createElement(Plans, { source: entry.source }));
+    });
+    return;
+  }
+  const Component = entry.entry === 'pricing_page' ? PricingPage.options.component! : LandingPlans;
+  await act(() => {
+    app = create(createElement(Component));
+  });
+  const ageGate = app!.root.findByType('input');
+  await act(() => ageGate.props.onChange({ target: { checked: true } }));
+}
 
 const gtag = vi.fn();
 const assign = vi.fn();
@@ -68,6 +95,7 @@ beforeEach(() => {
   billing.search = { order: 'test-order', next: '/pose-generator#create' };
   fetchMock.mockReset();
   gtag.mockReset();
+  billing.postJson.mockReset();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('window', {
@@ -134,6 +162,7 @@ it.each([
   [LandingPlans, 'pricing_section'],
 ] as const)('measures %s checkout only when its authenticated action runs', async (Component, source) => {
   billing.signedIn = false;
+  billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
   await act(() => {
     app = create(createElement(Component));
   });
@@ -141,15 +170,22 @@ it.each([
   await act(() => ageGate.props.onChange({ target: { checked: true } }));
   await act(() => app!.root.findAllByType('button')[0].props.onClick());
   expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source, pack: 'starter' }]]);
-  expect(billing.checkout).not.toHaveBeenCalled();
+  expect(billing.postJson).not.toHaveBeenCalled();
   expect(billing.openSignIn).toHaveBeenCalledOnce();
 
-  await act(() => billing.openSignIn.mock.calls[0][0]());
-  expect(billing.checkout).toHaveBeenCalledOnce();
+  await act(async () => {
+    billing.openSignIn.mock.calls[0][0]();
+  });
+  expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+    productId: 'pack_5',
+    returnPath: '/pose-generator#create',
+  });
+  expect(assign).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL);
   expect(gtag.mock.calls).toEqual([
     ['event', 'checkout_login_prompted', { source, pack: 'starter' }],
     ['event', 'checkout_login_completed', { source, pack: 'starter' }],
     ['event', 'checkout_start', { source }],
+    ['event', 'checkout_created', { source, pack: 'starter' }],
   ]);
 });
 
@@ -177,7 +213,7 @@ it.each([
 
     // Clicking Buy before confirming 18+ stays blocked and guides the user inline.
     await act(() => app!.root.findAllByType('button')[1].props.onClick());
-    expect(billing.checkout).not.toHaveBeenCalled();
+    expect(billing.postJson).not.toHaveBeenCalled();
     expect(billing.openSignIn).not.toHaveBeenCalled();
     expect(gtag).not.toHaveBeenCalled();
     expect(JSON.stringify(app!.toJSON())).toContain('Confirm you are 18 or older above to buy');
@@ -186,19 +222,203 @@ it.each([
     const ageGate = app!.root.findByType('input');
     await act(() => ageGate.props.onChange({ target: { checked: true } }));
     expect(JSON.stringify(app!.toJSON())).toContain('18+ confirmed');
-    await act(() => app!.root.findAllByType('button')[1].props.onClick());
-    expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_15', '/pose-generator#create');
+    billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
+    await act(async () => {
+      app!.root.findAllByType('button')[1].props.onClick();
+    });
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId: 'pack_15',
+      returnPath: '/pose-generator#create',
+    });
+    expect(assign).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL);
   },
 );
 
 it('measures checkout through the standard pricing dialog', async () => {
+  billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
   await act(() => {
     app = create(createElement(Plans, { source: 'dialog' }));
   });
-  await act(() => app!.root.findAllByType('button')[0].props.onClick());
-  expect(billing.checkout).toHaveBeenCalledOnce();
-  expect(gtag).toHaveBeenCalledExactlyOnceWith('event', 'checkout_start', { source: 'dialog' });
+  await act(async () => {
+    app!.root.findAllByType('button')[0].props.onClick();
+  });
+  expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+    productId: 'pack_5',
+    returnPath: '/pose-generator#create',
+  });
+  expect(assign).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL);
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'checkout_start', { source: 'dialog' }],
+    ['event', 'checkout_created', { source: 'dialog', pack: 'starter' }],
+  ]);
 });
+
+it.each(PACK_CASES)(
+  'tracks generic checkout success across all generic entry points for $productId ($pack)',
+  async ({ buttonIndex, productId, pack }) => {
+    for (const entry of GENERIC_ENTRIES) {
+      gtag.mockReset();
+      assign.mockReset();
+      billing.postJson.mockReset();
+      billing.signedIn = true;
+      billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
+      await mountGeneric(entry);
+      await act(async () => {
+        app!.root.findAllByType('button')[buttonIndex].props.onClick();
+      });
+      expect(billing.postJson, entry.entry).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+        productId,
+        returnPath: '/pose-generator#create',
+      });
+      expect(assign, entry.entry).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL);
+      expect(gtag.mock.calls, entry.entry).toEqual([
+        ['event', 'checkout_start', { source: entry.source }],
+        ['event', 'checkout_created', { source: entry.source, pack }],
+      ]);
+      expect(gtag.mock.invocationCallOrder[0], entry.entry).toBeLessThan(gtag.mock.invocationCallOrder[1]!);
+      await act(() => app!.unmount());
+      app = undefined;
+    }
+  },
+);
+
+it.each(PACK_CASES)(
+  'tracks generic checkout failure, preserves error and retry, across entry points for $productId ($pack)',
+  async ({ buttonIndex, productId, pack }) => {
+    for (const entry of GENERIC_ENTRIES) {
+      gtag.mockReset();
+      assign.mockReset();
+      billing.postJson.mockReset();
+      billing.signedIn = true;
+      billing.postJson.mockRejectedValueOnce(new Error('Provider unavailable'));
+      billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
+      await mountGeneric(entry);
+      await act(async () => {
+        app!.root.findAllByType('button')[buttonIndex].props.onClick();
+      });
+      expect(billing.postJson, entry.entry).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+        productId,
+        returnPath: '/pose-generator#create',
+      });
+      expect(assign, entry.entry).not.toHaveBeenCalled();
+      expect(gtag.mock.calls, entry.entry).toEqual([
+        ['event', 'checkout_start', { source: entry.source }],
+        ['event', 'checkout_create_failed', { source: entry.source, pack }],
+      ]);
+      // Failure clears pending so the same button can retry and shows the error inline.
+      expect(app!.root.findByProps({ role: 'alert' }).children, entry.entry).toEqual([
+        'Provider unavailable',
+      ]);
+      expect(app!.root.findAllByType('button')[buttonIndex].props.disabled, entry.entry).toBe(false);
+
+      await act(async () => {
+        app!.root.findAllByType('button')[buttonIndex].props.onClick();
+      });
+      expect(billing.postJson, entry.entry).toHaveBeenCalledTimes(2);
+      expect(billing.postJson, entry.entry).toHaveBeenLastCalledWith('/api/billing/checkout', {
+        productId,
+        returnPath: '/pose-generator#create',
+      });
+      expect(assign, entry.entry).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL);
+      expect(gtag.mock.calls, entry.entry).toEqual([
+        ['event', 'checkout_start', { source: entry.source }],
+        ['event', 'checkout_create_failed', { source: entry.source, pack }],
+        ['event', 'checkout_start', { source: entry.source }],
+        ['event', 'checkout_created', { source: entry.source, pack }],
+      ]);
+      expect(app!.root.findAllByProps({ role: 'alert' }), entry.entry).toHaveLength(0);
+      await act(() => app!.unmount());
+      app = undefined;
+    }
+  },
+);
+
+it('emits checkout_start before the checkout request resolves and the result afterwards', async () => {
+  let resolveCheckout!: (value: { url: string }) => void;
+  billing.postJson.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveCheckout = resolve;
+      }),
+  );
+  await act(() => {
+    app = create(createElement(Plans, { source: 'dialog' }));
+  });
+  await act(() => {
+    app!.root.findAllByType('button')[1].props.onClick();
+  });
+  expect(gtag.mock.calls).toEqual([['event', 'checkout_start', { source: 'dialog' }]]);
+  expect(billing.postJson).toHaveBeenCalledOnce();
+
+  await act(async () => {
+    resolveCheckout({ url: CHECKOUT_URL });
+  });
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'checkout_start', { source: 'dialog' }],
+    ['event', 'checkout_created', { source: 'dialog', pack: 'studio' }],
+  ]);
+});
+
+it('normalizes non-allowlisted checkout sources to other on generic result events', async () => {
+  billing.signedIn = true;
+  billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
+  await act(() => {
+    app = create(createElement(Plans, { source: 'user@example.com' as CheckoutSource }));
+  });
+  await act(async () => {
+    app!.root.findAllByType('button')[0].props.onClick();
+  });
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'checkout_start', { source: 'other' }],
+    ['event', 'checkout_created', { source: 'other', pack: 'starter' }],
+  ]);
+  await act(() => app!.unmount());
+
+  gtag.mockReset();
+  billing.postJson.mockRejectedValueOnce(new Error('Provider unavailable'));
+  await act(() => {
+    app = create(createElement(LandingPlans, { source: '__proto__' as never }));
+  });
+  const ageGate = app!.root.findByType('input');
+  await act(() => ageGate.props.onChange({ target: { checked: true } }));
+  await act(async () => {
+    app!.root.findAllByType('button')[0].props.onClick();
+  });
+  expect(gtag.mock.calls).toEqual([
+    ['event', 'checkout_start', { source: 'other' }],
+    ['event', 'checkout_create_failed', { source: 'other', pack: 'starter' }],
+  ]);
+});
+
+it.each(['success', 'failure'] as const)(
+  'does not double-send checkout result events on the pose continuation path (%s)',
+  async (result) => {
+    Object.assign(window, { open: vi.fn(() => null) });
+    if (result === 'success') billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
+    else billing.postJson.mockRejectedValueOnce(new Error('Provider unavailable'));
+    await act(() => {
+      app = create(
+        createElement(Plans, { source: 'pose_continuation', poseReturnPath: '/pose-generator#create' }),
+      );
+    });
+    await act(async () => {
+      app!.root.findAllByType('button')[0].props.onClick();
+    });
+    const finalEvent = result === 'success' ? 'checkout_created' : 'checkout_create_failed';
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'checkout_start', { source: 'pose_continuation' }],
+      ['event', finalEvent, { source: 'pose_continuation', pack: 'starter' }],
+    ]);
+    expect(
+      gtag.mock.calls.filter(([, name]) => name === 'checkout_created' || name === 'checkout_create_failed'),
+    ).toHaveLength(1);
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId: 'pack_5',
+      returnPath: '/pose-generator#create',
+    });
+    expect(assign).not.toHaveBeenCalled();
+  },
+);
 
 it.each([true, false])(
   'preserves the generator tab during pose checkout (popup allowed: %s)',
@@ -647,32 +867,64 @@ it.each([
   'tracks guest Buy in standard Plans dialog for $productId ($pack)',
   async ({ buttonIndex, productId, pack }) => {
     billing.signedIn = false;
+    billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
     await act(() => {
       app = create(createElement(Plans, { source: 'dialog' }));
     });
     await act(() => app!.root.findAllByType('button')[buttonIndex].props.onClick());
     expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source: 'dialog', pack }]]);
-    expect(billing.checkout).not.toHaveBeenCalled();
+    expect(billing.postJson).not.toHaveBeenCalled();
 
-    await act(() => billing.openSignIn.mock.calls[0]![0]());
-    expect(billing.checkout).toHaveBeenCalledExactlyOnceWith(productId, '/pose-generator#create');
+    await act(async () => {
+      billing.openSignIn.mock.calls[0]![0]();
+    });
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId,
+      returnPath: '/pose-generator#create',
+    });
     expect(gtag.mock.calls).toEqual([
       ['event', 'checkout_login_prompted', { source: 'dialog', pack }],
       ['event', 'checkout_login_completed', { source: 'dialog', pack }],
       ['event', 'checkout_start', { source: 'dialog' }],
+      ['event', 'checkout_created', { source: 'dialog', pack }],
     ]);
   },
 );
 
 it.each([
-  { Component: PricingPage.options.component!, source: 'pricing_page', buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
-  { Component: PricingPage.options.component!, source: 'pricing_page', buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
-  { Component: LandingPlans, source: 'pricing_section', buttonIndex: 1, productId: 'pack_15', pack: 'studio' },
-  { Component: LandingPlans, source: 'pricing_section', buttonIndex: 2, productId: 'pack_40', pack: 'pro' },
+  {
+    Component: PricingPage.options.component!,
+    source: 'pricing_page',
+    buttonIndex: 1,
+    productId: 'pack_15',
+    pack: 'studio',
+  },
+  {
+    Component: PricingPage.options.component!,
+    source: 'pricing_page',
+    buttonIndex: 2,
+    productId: 'pack_40',
+    pack: 'pro',
+  },
+  {
+    Component: LandingPlans,
+    source: 'pricing_section',
+    buttonIndex: 1,
+    productId: 'pack_15',
+    pack: 'studio',
+  },
+  {
+    Component: LandingPlans,
+    source: 'pricing_section',
+    buttonIndex: 2,
+    productId: 'pack_40',
+    pack: 'pro',
+  },
 ] as const)(
   'tracks LandingPlans guest login handoff for $source $productId ($pack)',
   async ({ Component, source, buttonIndex, productId, pack }) => {
     billing.signedIn = false;
+    billing.postJson.mockResolvedValueOnce({ url: CHECKOUT_URL });
     await act(() => {
       app = create(createElement(Component));
     });
@@ -680,15 +932,21 @@ it.each([
     await act(() => ageGate.props.onChange({ target: { checked: true } }));
     await act(() => app!.root.findAllByType('button')[buttonIndex].props.onClick());
     expect(gtag.mock.calls).toEqual([['event', 'checkout_login_prompted', { source, pack }]]);
-    expect(billing.checkout).not.toHaveBeenCalled();
+    expect(billing.postJson).not.toHaveBeenCalled();
     expect(billing.openSignIn).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'checkout');
 
-    await act(() => billing.openSignIn.mock.calls[0]![0]());
-    expect(billing.checkout).toHaveBeenCalledExactlyOnceWith(productId, '/pose-generator#create');
+    await act(async () => {
+      billing.openSignIn.mock.calls[0]![0]();
+    });
+    expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+      productId,
+      returnPath: '/pose-generator#create',
+    });
     expect(gtag.mock.calls).toEqual([
       ['event', 'checkout_login_prompted', { source, pack }],
       ['event', 'checkout_login_completed', { source, pack }],
       ['event', 'checkout_start', { source }],
+      ['event', 'checkout_created', { source, pack }],
     ]);
   },
 );
@@ -900,14 +1158,23 @@ it('never interrupts pricing open, sign-in, or checkout when gtag throws', async
 
   // LandingPlans guest Buy still completes when gtag throws.
   billing.openSignIn.mockClear();
+  billing.postJson.mockClear();
+  billing.postJson.mockResolvedValueOnce({ url: 'https://checkout.example.test/ok' });
   await act(() => {
     app = create(createElement(LandingPlans));
   });
   await act(() => app!.root.findByType('input').props.onChange({ target: { checked: true } }));
   await act(() => app!.root.findAllByType('button')[2].props.onClick());
   expect(billing.openSignIn).toHaveBeenCalledOnce();
-  await act(() => billing.openSignIn.mock.calls[0]![0]());
-  expect(billing.checkout).toHaveBeenCalledExactlyOnceWith('pack_40', '/pose-generator#create');
+  await act(async () => {
+    billing.openSignIn.mock.calls[0]![0]();
+  });
+  expect(billing.postJson).toHaveBeenCalledExactlyOnceWith('/api/billing/checkout', {
+    productId: 'pack_40',
+    returnPath: '/pose-generator#create',
+  });
+  expect(assign).toHaveBeenCalledExactlyOnceWith('https://checkout.example.test/ok');
+  expect(app!.root.findAllByProps({ className: 'landing-plans__error' })).toHaveLength(0);
 });
 
 async function mountRealSignInPanel(onDone: () => void) {
