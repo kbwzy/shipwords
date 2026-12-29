@@ -1,12 +1,12 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { useCheckout } from '@shipwords/core/react/account';
 import type { Product } from '@shipwords/core/site';
 import { authClient } from '~/lib/auth';
 import { trackCheckoutStart, trackCheckoutStep } from '~/lib/billing-analytics';
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
+import { useSiteCheckout } from '~/site/use-checkout';
 import site from '../../site.config';
 import { formatPrice, formatUnitPrice, RESUME_PATH } from './pricing';
 import './landing-plans.css';
@@ -40,7 +40,7 @@ export function LandingPlans({
   const root = getRouteApi('__root__');
   const config = root.useLoaderData() as unknown as { googleClientId?: string | null } | undefined;
   const session = authClient(config?.googleClientId ?? null).useSession();
-  const { checkout, pending, error } = useCheckout();
+  const { checkout, pending, error } = useSiteCheckout(source);
   const promptedProduct = promptedProductId ? site.products.find((item) => item.id === promptedProductId) : undefined;
   const headingId = showHeading ? 'landing-pricing-title' : labelledBy;
 

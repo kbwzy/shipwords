@@ -1,4 +1,4 @@
-import { postJson, useCheckout } from '@shipwords/core/react/account';
+import { postJson } from '@shipwords/core/react/account';
 import type { Product } from '@shipwords/core/site';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { type CheckoutSource, trackCheckoutStart, trackCheckoutStep, trackPricin
 import { track } from '~/lib/track';
 import { m } from '~/paraglide/messages.js';
 import { openSignIn } from '~/site/sign-in';
+import { useSiteCheckout } from '~/site/use-checkout';
 import site from '../../site.config';
 
 const OPEN_EVENT = 'site:pricing';
@@ -92,7 +93,7 @@ export function Plans({
 }) {
   const config = root.useLoaderData() as unknown as { googleClientId?: string | null } | undefined;
   const session = authClient(config?.googleClientId ?? null).useSession();
-  const { checkout, pending, error } = useCheckout();
+  const { checkout, pending, error } = useSiteCheckout(source);
   const [posePending, setPosePending] = useState<string | null>(null);
   const [poseError, setPoseError] = useState<string | null>(null);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);

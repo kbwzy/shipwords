@@ -38,7 +38,7 @@ vi.mock('@tanstack/react-router', async () => {
   };
 });
 vi.mock('@shipwords/core/react/account', () => ({
-  useCheckout: () => ({ checkout: vi.fn(), pending: null, error: null }),
+  postJson: vi.fn(),
 }));
 vi.mock('../src/lib/auth', () => ({ authClient: () => ({ useSession: () => ({ data: null }) }) }));
 vi.mock('../src/site/pose-generator-preview', async () => {
