@@ -60,11 +60,16 @@ export const Route = createFileRoute('/poses/category/$category')({
     const descriptions: Partial<Record<string, string>> = {
       'upper-body': 'Free upper body reference drawings for the head, shoulders, arms and hands. Browse and download pose studies with no sign-up.',
       standing: `Browse ${totalStudies} free standing pose references for drawing. Compare foot placement and silhouettes, download studies, or start a timed standing practice.`,
+      fashion: 'Browse AI-generated fashion pose studies for illustration, outfit ideas and photo inspiration, with full-body pose references, drawing tips and free downloads.',
+      seated: 'Browse seated pose references for figure drawing and character art: sitting poses on chairs, stools and the floor, with drawing tips and free downloads.',
     };
-    const description = descriptions[entry.slug] ?? entry.shortDescription;
+    const metaDescription = descriptions[entry.slug] ?? entry.shortDescription;
+    // JSON-LD keeps the library short description except for upper-body and standing,
+    // whose structured data has always mirrored their custom meta description.
+    const jsonLdDescription = entry.slug === 'upper-body' || entry.slug === 'standing' ? metaDescription : entry.shortDescription;
     return pageHead(site, {
       title: `${CATEGORY_TITLE_LABELS[entry.slug] ?? `${entry.category} Pose Reference`} — ${totalStudies} Free Poses | AI Pose Gallery`,
-      description,
+      description: metaDescription,
       path: `/poses/category/${entry.slug}`,
       image: `${site.url}${members[0]!.source}`,
       jsonLd: [
@@ -72,7 +77,7 @@ export const Route = createFileRoute('/poses/category/$category')({
           '@type': 'CollectionPage',
           name: entry.title,
           url: `${site.url}/poses/category/${entry.slug}`,
-          description,
+          description: jsonLdDescription,
           isPartOf: { '@type': 'CollectionPage', name: 'Pose reference library', url: `${site.url}/poses` },
           mainEntity: {
             '@type': 'ItemList',

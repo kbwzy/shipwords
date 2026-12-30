@@ -10,7 +10,7 @@ import site from '../../site.config';
 import './pose-generator-preview.css';
 
 export type PoseChoice = PoseCrop & { name: string; prompt: string };
-export type LibraryPose = PoseChoice & { id: string; category: string; series: string; movementCategory?: string; searchTerms?: readonly string[]; alternateViews?: boolean; framing?: 'upper-body'; thumbnailSource?: string };
+export type LibraryPose = PoseChoice & { id: string; category: string; series: string; alt?: string; movementCategory?: string; searchTerms?: readonly string[]; alternateViews?: boolean; framing?: 'upper-body'; thumbnailSource?: string };
 export type PoseGeneratorHandle = { selectExternalPose: (pose: LibraryPose | null) => boolean };
 export function lockPageScroll(doc: Pick<Document, 'body' | 'documentElement'>, viewport: Pick<Window, 'scrollX' | 'scrollY' | 'scrollTo'>): () => void {
   const { body, documentElement } = doc;
@@ -36,10 +36,10 @@ export function lockPageScroll(doc: Pick<Document, 'body' | 'documentElement'>, 
   };
 }
 const QUICK_POSES = [
-  { id: 'neutral-stance', label: 'Standing' },
-  { id: 'standing-arms-crossed', label: 'Arms crossed' },
-  { id: 'chair-upright', label: 'Sitting' },
-  { id: 'walking', label: 'Walking' },
+  { id: 'neutral-stance', label: 'Standing', alt: 'Clothed figure standing in a plain front-facing stance, feet slightly apart and arms resting at the sides.' },
+  { id: 'standing-arms-crossed', label: 'Arms crossed', alt: 'Adult woman standing front-on with her arms crossed, weight shifted onto one leg with the other knee bent and heel raised.' },
+  { id: 'chair-upright', label: 'Sitting', alt: 'Adult woman sitting upright on a chair with her hands resting on her knees and both feet flat on the floor.' },
+  { id: 'walking', label: 'Walking', alt: 'Clothed figure stepping forward with one leg crossing ahead, the rear heel raised and arms relaxed at the sides.' },
 ] as const;
 type LocalJob = { id: string; status: string; error?: string; errorCode?: string; resultUrl?: string };
 type PoseApiMode = 'local' | 'remote';
@@ -104,7 +104,7 @@ export function parseSavedPoseTask(raw: string | null): { id?: string; key?: str
   return null;
 }
 
-function PoseThumbnail({ pose, className }: { pose: LibraryPose; className: string }) {
+function PoseThumbnail({ pose, className, alt }: { pose: LibraryPose; className: string; alt: string }) {
   const { frame, image } = poseImageStyle(pose);
   const ratio = pose.width / pose.height;
   // A selected alternate study can reuse the pose id but has a different source.
@@ -112,7 +112,7 @@ function PoseThumbnail({ pose, className }: { pose: LibraryPose; className: stri
   const thumbnail = pose.thumbnailSource?.replace('/thumb/', '/') === pose.source ? pose.thumbnailSource : undefined;
   const sizes = className === 'pg-preview__quick-image' ? '(max-width: 300px) 50vw, (max-width: 720px) 25vw, 120px' : '(max-width: 720px) 50vw, 230px';
   return <span className={className} aria-hidden="true"><span style={{ ...frame, display: 'block', width: `${Math.min(ratio, 1) * 100}%`, height: `${Math.min(1 / ratio, 1) * 100}%`, margin: 'auto' }}>
-    <img src={pose.source} srcSet={thumbnail ? `${thumbnail} 480w, ${pose.source} ${pose.sourceWidth}w` : undefined} sizes={thumbnail ? sizes : undefined} alt="" width={pose.sourceWidth} height={pose.sourceHeight} loading="lazy" decoding="async" style={image} />
+    <img src={pose.source} srcSet={thumbnail ? `${thumbnail} 480w, ${pose.source} ${pose.sourceWidth}w` : undefined} sizes={thumbnail ? sizes : undefined} alt={alt} width={pose.sourceWidth} height={pose.sourceHeight} loading="lazy" decoding="async" style={image} />
   </span></span>;
 }
 function readLocalTask(mode: PoseApiMode) {
@@ -289,9 +289,9 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
   const librarySeriesList = ['All', ...new Set(library.map((pose) => pose.series))];
   const libraryCategories = ['All', ...new Set(library.map((pose) => pose.category))];
   const matches = filterGeneratorPoses(library, { query: libraryQuery, category: libraryCategory, series: librarySeries });
-  const quickPoses = QUICK_POSES.flatMap(({ id, label }) => {
+  const quickPoses = QUICK_POSES.flatMap(({ id, label, alt }) => {
     const pose = library.find((item) => item.id === id);
-    return pose ? [{ pose, label }] : [];
+    return pose ? [{ pose, label, alt }] : [];
   });
   const resultUrl = job ? poseResultUrl(apiMode, job.id, job.resultUrl) : null;
   const hasResult = job?.status === 'succeeded' && !!resultUrl;
@@ -883,8 +883,8 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
           {error && <><p className="pg-preview__error" role="alert">{error}</p><button className="pg-preview__remove" type="button" onClick={removePhoto}>Continue without a photo</button></>}
           <div className="pg-preview__step-heading"><span>02</span><strong>Choose a pose</strong></div>
           {quickPoses.length > 0 && <div className="pg-preview__quick-poses" role="group" aria-label="Popular poses">
-            {quickPoses.map(({ pose, label }) => <button type="button" className="pg-preview__quick-pose" key={pose.id} aria-label={label} aria-pressed={choice?.id === pose.id && choice.source === pose.source} onClick={() => selectLibraryPose(pose, 'quick')}>
-              <PoseThumbnail pose={pose} className="pg-preview__quick-image" /><span>{label}</span>
+            {quickPoses.map(({ pose, label, alt }) => <button type="button" className="pg-preview__quick-pose" key={pose.id} aria-label={label} aria-pressed={choice?.id === pose.id && choice.source === pose.source} onClick={() => selectLibraryPose(pose, 'quick')}>
+              <PoseThumbnail pose={pose} className="pg-preview__quick-image" alt={alt} /><span>{label}</span>
             </button>)}
           </div>}
           <button className="pg-preview__library-button" type="button" onClick={() => setLibraryOpen(true)}><span><strong>{choice ? choice.name : 'Explore the pose library'}</strong><small>{choice ? 'Change your selected pose' : `${library.length} references to choose from`}</small></span><span aria-hidden="true">↗</span></button>
@@ -992,7 +992,7 @@ export function PoseGeneratorPreview({ choice, library, onChoose, externalSelect
       <div className="pg-library__filters" aria-label="Filter pose series">{librarySeriesList.map((series) => <button type="button" key={series} aria-pressed={librarySeries === series} onClick={() => setLibrarySeries(series)}>{series}</button>)}</div>
       <div className="pg-library__filters" aria-label="Filter pose category">{libraryCategories.map((category) => <button type="button" key={category} aria-pressed={libraryCategory === category} onClick={() => setLibraryCategory(category)}>{category === 'All' ? 'All poses' : category}</button>)}</div>
       <p className="pg-library__count" aria-live="polite">{matches.length} {matches.length === 1 ? 'pose' : 'poses'}</p>
-      {libraryOpen && (matches.length ? <div className="pg-library__grid">{matches.map((pose) => <button type="button" key={pose.id} className="pg-library__pose" aria-pressed={choice?.id === pose.id && choice.source === pose.source} onClick={() => selectLibraryPose(pose, 'library')}><PoseThumbnail pose={pose} className="pg-library__image" /><strong>{pose.name}</strong><small>{pose.category}</small></button>)}</div> : <p className="pg-library__empty">No poses found. Try another search or filter.</p>)}
+      {libraryOpen && (matches.length ? <div className="pg-library__grid">{matches.map((pose) => <button type="button" key={pose.id} className="pg-library__pose" aria-pressed={choice?.id === pose.id && choice.source === pose.source} onClick={() => selectLibraryPose(pose, 'library')}><PoseThumbnail pose={pose} className="pg-library__image" alt={pose.alt || pose.prompt || pose.name} /><strong>{pose.name}</strong><small>{pose.category}</small></button>)}</div> : <p className="pg-library__empty">No poses found. Try another search or filter.</p>)}
     </dialog>
   </section>;
 }

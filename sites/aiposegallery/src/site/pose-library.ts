@@ -2051,6 +2051,7 @@ export const poses: readonly LibraryPose[] = POSES.map((entry) => ({
   id: entry.id,
   name: entry.name,
   prompt: entry.prompt,
+  alt: entry.alt,
   category: entry.category,
   series: seriesFor(entry),
   searchTerms: [entry.summary, entry.alt, ...entry.tags],

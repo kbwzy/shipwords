@@ -42,7 +42,7 @@ describe('quick pose selection', () => {
     const card = cards().find((node) => node.findByType('strong').children.includes('Arms crossed')) ?? cards()[0]!;
     const image = card.findByType('img');
     expect(image.props.loading).toBe('lazy');
-    expect(image.props.alt).toBe('');
+    expect(image.props.alt).toBe(poses.find((pose) => pose.id === 'standing-arms-crossed')!.alt);
     const name = card.findByType('strong').children.join('');
     await act(() => card.props.onClick());
     expect(cards()).toHaveLength(0);
