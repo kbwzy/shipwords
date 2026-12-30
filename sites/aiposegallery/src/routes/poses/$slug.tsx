@@ -9,6 +9,7 @@ import { PoseDownload } from '~/site/pose-detail-actions';
 import { maleLibraryPoses } from '~/site/male-pose-references';
 import { upperBodyLibraryPoses } from '~/site/upper-body-originals';
 import { ROUTE_POSES, ROUTE_POSE_BY_SLUG, ROUTE_POSE_REDIRECTS, ROUTE_CATEGORIES } from '~/site/pose-route-metadata';
+import { poseMetaDescription } from '~/site/pose-meta-descriptions';
 import { trackPoseGeneratorPlacement } from '../../lib/pose-analytics';
 import {
   POSE_BY_ID,
@@ -66,7 +67,7 @@ export const Route = createFileRoute('/poses/$slug')({
     const path = `/poses/${pose.slug}`;
     return pageHead(site, {
       title: pose.title,
-      description: pose.summary,
+      description: poseMetaDescription(pose),
       path,
       image: `${site.url}${pose.source}`,
       jsonLd: [

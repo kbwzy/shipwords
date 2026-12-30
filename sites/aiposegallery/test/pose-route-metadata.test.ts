@@ -29,6 +29,12 @@ const title = (result: any) => result.meta.find((item: any) => item.title)?.titl
 const description = (result: any) => result.meta.find((item: any) => item.name === 'description')?.content;
 const data = (result: any, type: string) => result.scripts.map((item: any) => JSON.parse(item.children)).find((item: any) => item['@type'] === type);
 
+// Pose pages with organic clicks in Search Console keep the library summary as their meta description.
+const PROTECTED_POSE_SLUGS = new Set([
+  'neutral-stance', 'weight-shift', 'side-recline', 'reclined-knees-bent', 'wide-hands-on-hips',
+  'standing-t-pose', 'fashion-crossed-ankles', 'clasped-hands-portrait', 'fashion-crossed-legs-pockets',
+]);
+
 describe('compact route metadata', () => {
   it('positions the generator for drawing-reference searches', () => {
     const result = head(GeneratorRoute);
@@ -108,7 +114,13 @@ describe('compact route metadata', () => {
     for (const [index, pose] of POSES.entries()) {
       const result = head(PoseRoute, { slug: pose.slug });
       expect(title(result)).toBe(pose.title);
-      expect(description(result)).toBe(pose.summary);
+      if (PROTECTED_POSE_SLUGS.has(pose.slug)) {
+        expect(description(result)).toBe(pose.summary);
+      } else {
+        expect(description(result)).not.toBe(pose.summary);
+        expect(description(result).length).toBeGreaterThanOrEqual(140);
+        expect(description(result).length).toBeLessThanOrEqual(165);
+      }
       expect(result.links).toEqual([{ rel: 'canonical', href: `${site.url}/poses/${pose.slug}` }]);
       expect(data(result, 'ImageObject')).toMatchObject({ name: pose.name, description: pose.summary, contentUrl: `${site.url}${pose.source}`, caption: pose.alt, keywords: pose.tags.join(', '), position: index + 1 });
       const category = POSE_CATEGORIES.find((entry) => entry.category === pose.category)!;
@@ -136,8 +148,19 @@ describe('compact route metadata', () => {
       expect(title(result).length).toBeLessThanOrEqual(60);
       if (category.slug === 'upper-body') {
         expect(description(result)).toBe('Free upper body reference drawings for the head, shoulders, arms and hands. Browse and download pose studies with no sign-up.');
-      } else if (category.slug !== 'standing') {
+      } else if (category.slug === 'standing') {
+        expect(description(result)).toContain('free standing pose references for drawing');
+      } else if (category.slug === 'fashion' || category.slug === 'seated') {
+        expect(description(result)).not.toBe(category.shortDescription);
+        expect(description(result).length).toBeGreaterThanOrEqual(140);
+        expect(description(result).length).toBeLessThanOrEqual(165);
+      } else {
         expect(description(result)).toBe(category.shortDescription);
+      }
+      if (category.slug === 'upper-body' || category.slug === 'standing') {
+        expect(collection.description).toBe(description(result));
+      } else {
+        expect(collection.description).toBe(category.shortDescription);
       }
       expect(collection.mainEntity.numberOfItems).toBe(members.length + male.length + upper.length + action.length);
       expect(collection.mainEntity.itemListElement.slice(0, members.length).map((entry: any) => entry.url)).toEqual(members.map((pose) => `${site.url}/poses/${pose.slug}`));
