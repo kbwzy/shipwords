@@ -9,7 +9,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 import { Route as PoseRoute } from '../src/routes/poses/$slug';
-import { Route as CategoryRoute, CATEGORY_TITLE_LABELS } from '../src/routes/poses/category.$category';
+import { categoryHead, CATEGORY_TITLE_LABELS } from '../src/site/pose-category-page';
 import { Route as IndexRoute } from '../src/routes/poses/index';
 import { Route as FemaleRoute } from '../src/routes/female-pose-reference';
 import { Route as MaleRoute } from '../src/routes/male-pose-reference';
@@ -82,7 +82,7 @@ describe('compact route metadata', () => {
     const standing = POSE_CATEGORIES.find((category) => category.slug === 'standing');
     expect(standing?.title).toContain('Free Standing Pose References for Drawing');
     expect(standing?.shortDescription).toContain('Free AI-generated standing pose references');
-    const result = head(CategoryRoute, { category: 'standing' });
+    const result = categoryHead('standing');
     expect(description(result)).toContain('free standing pose references for drawing');
     expect(description(result)).toContain('timed standing practice');
     expect(description(result).length).toBeLessThanOrEqual(160);
@@ -140,7 +140,7 @@ describe('compact route metadata', () => {
       const male = maleLibraryPoses.filter((pose) => pose.movementCategory === category.category);
       const upper = category.slug === 'upper-body' ? UPPER_BODY_ORIGINALS : [];
       const action = category.slug === 'action' ? ACTION_ORIGINALS : [];
-      const result = head(CategoryRoute, { category: category.slug });
+      const result = categoryHead(category.slug);
       const collection = data(result, 'CollectionPage');
       expect(title(result)).toBe(
         `${CATEGORY_TITLE_LABELS[category.slug] ?? `${category.category} Pose Reference`} — ${members.length + male.length + upper.length + action.length} Free Poses | AI Pose Gallery`,

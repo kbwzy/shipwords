@@ -16,17 +16,18 @@ vi.mock('@tanstack/react-router', async () => {
   };
 });
 
-import { Route } from '../src/routes/poses/category.$category';
 import { Route as MaleRoute } from '../src/routes/male-pose-reference';
+import { CategoryPage } from '../src/site/pose-category-page';
 import { POSE_CATEGORIES, posesInCategory } from '../src/site/pose-library';
 import { maleLibraryPoses } from '../src/site/male-pose-references';
 
 describe('category image candidates', () => {
+  const categoryPage = () => createElement(CategoryPage, { category: routeParams.category });
   let renderer: ReactTestRenderer | undefined;
   afterEach(async () => { if (renderer) await act(() => renderer!.unmount()); renderer = undefined; vi.unstubAllGlobals(); });
   it('offers the small and original images on every standing reference', () => {
     routeParams.category = 'standing';
-    const html = renderToStaticMarkup(createElement(Route.options.component!));
+    const html = renderToStaticMarkup(categoryPage());
     expect((html.match(/ 480w,/g) ?? [])).toHaveLength(16);
     expect(html).toContain('/poses/thumb/warrior-two.webp 480w, /poses/warrior-two.webp 960w');
     expect(html).toContain('/male-poses/thumb/arms-crossed.webp 480w, /male-poses/arms-crossed.webp 1024w');
@@ -43,7 +44,7 @@ describe('category image candidates', () => {
 
   it('keeps the original candidates for magnified upper-body details', () => {
     routeParams.category = 'upper-body';
-    const html = renderToStaticMarkup(createElement(Route.options.component!));
+    const html = renderToStaticMarkup(categoryPage());
     expect(html).toContain('<h1>Free Upper Body Pose References for Drawing</h1>');
     expect(html).toContain('Free upper-body pose reference drawings');
     expect(html).toContain('pose-figure--upper-detail');
@@ -52,7 +53,7 @@ describe('category image candidates', () => {
 
   it('shows the original upper-body studies with download and practice links', () => {
     routeParams.category = 'upper-body';
-    const html = renderToStaticMarkup(createElement(Route.options.component!));
+    const html = renderToStaticMarkup(categoryPage());
     for (const id of ['chin-on-fist', 'folded-arms', 'hand-on-shoulder', 'forearms-on-table']) {
       expect(html).toContain(`id="upper-study-${id}"`);
       expect(html).toContain(`/upper-body-studies/${id}.webp`);
@@ -67,7 +68,7 @@ describe('category image candidates', () => {
   it('maps the other categories to their own thumbnail and original', () => {
     for (const category of POSE_CATEGORIES.filter((item) => item.slug !== 'upper-body')) {
       routeParams.category = category.slug;
-      const html = renderToStaticMarkup(createElement(Route.options.component!));
+      const html = renderToStaticMarkup(categoryPage());
       for (const pose of posesInCategory(category.slug)) {
         expect(html).toContain(`/poses/thumb/${pose.id}.webp 480w, ${pose.source} 960w`);
       }
@@ -82,7 +83,7 @@ describe('category image candidates', () => {
     const gtag = vi.fn();
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('window', { gtag });
-    await act(() => { renderer = create(createElement(Route.options.component!)); });
+    await act(() => { renderer = create(categoryPage()); });
     const links = renderer!.root.findAll((node) => node.type === 'a' && String(node.props.href).startsWith('/pose-generator'));
     // 9 detail-page studies + 4 original studies + proof strip (3-image link + CTA) + bottom CTA.
     expect(links).toHaveLength(16);
@@ -102,7 +103,7 @@ describe('category image candidates', () => {
     routeParams.category = 'action';
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    await act(() => { renderer = create(createElement(Route.options.component!)); });
+    await act(() => { renderer = create(categoryPage()); });
 
     const previewButtons = renderer!.root.findAll((node) => node.type === 'button' && node.props.className === 'lib-pose-preview-btn');
     expect(previewButtons.length).toBeGreaterThanOrEqual(2);
