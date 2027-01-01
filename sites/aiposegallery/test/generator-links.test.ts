@@ -25,7 +25,6 @@ vi.mock('@tanstack/react-router', async () => {
 import { Route as FemaleRoute } from '../src/routes/female-pose-reference';
 import { Route as MaleRoute } from '../src/routes/male-pose-reference';
 import { Route as DetailRoute } from '../src/routes/poses/$slug';
-import { Route as CategoryRoute } from '../src/routes/poses/category.$category';
 import { Route as LibraryRoute } from '../src/routes/poses/index';
 import { actionLibraryPoses } from '../src/site/action-originals';
 import { FEMALE_POSE_REFERENCES } from '../src/site/female-pose-references';
@@ -33,6 +32,7 @@ import { maleLibraryPoses } from '../src/site/male-pose-references';
 import { selectedLibraryPose } from '../src/site/pose-detail-actions';
 import { POSE_BY_SLUG, POSE_CATEGORIES, posesInCategory } from '../src/site/pose-library';
 import { upperBodyLibraryPoses } from '../src/site/upper-body-originals';
+import { CategoryPage } from '../src/site/pose-category-page';
 
 const GENERATOR_LIBRARY = [
   ...POSE_BY_SLUG.values(),
@@ -113,7 +113,7 @@ describe('generator pose links resolve in the generator library', () => {
   it('every category page: proof strip and each detail card resolve', () => {
     for (const category of POSE_CATEGORIES) {
       state.params = { category: category.slug };
-      const html = renderToStaticMarkup(createElement(CategoryRoute.options.component!));
+      const html = renderToStaticMarkup(createElement(CategoryPage, { category: category.slug }));
       expectAllLinksResolve(html, `/poses/category/${category.slug}`);
       expectNoNestedAnchors(html, `/poses/category/${category.slug}`);
       for (const pose of posesInCategory(category.slug)) {

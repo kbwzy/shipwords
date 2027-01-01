@@ -28,12 +28,12 @@ vi.mock('../src/site/motion-preview', () => ({ MotionPreview: () => null }));
 import { Route as HomeRoute } from '../src/routes/index';
 import { Route as GeneratorRoute } from '../src/routes/pose-generator';
 import { Route as PoseRoute } from '../src/routes/poses/$slug';
-import { Route as CategoryRoute } from '../src/routes/poses/category.$category';
 import { Route as DmcaRoute } from '../src/routes/dmca';
 import { Route as PrivacyRoute } from '../src/routes/privacy';
 import { Route as TermsRoute } from '../src/routes/terms';
 import { Route as RefundsRoute } from '../src/routes/refunds';
 import { POSES, POSE_CATEGORIES } from '../src/site/pose-library';
+import { categoryHead } from '../src/site/pose-category-page';
 import legalMessages from '../messages/legal/en.json';
 import site from '../site.config';
 
@@ -184,7 +184,7 @@ describe('remaining short meta descriptions', () => {
     };
     for (const slug of ['fashion', 'seated'] as const) {
       const category = POSE_CATEGORIES.find((entry) => entry.slug === slug)!;
-      const result = head(CategoryRoute, { category: slug });
+      const result = categoryHead(slug);
       const meta = description(result);
       expect(meta, slug).not.toBe(oldDescriptions[slug]);
       expect(meta.length, slug).toBeGreaterThanOrEqual(140);
@@ -197,7 +197,7 @@ describe('remaining short meta descriptions', () => {
       (entry) => entry !== 'fashion' && entry !== 'seated',
     )) {
       const category = POSE_CATEGORIES.find((entry) => entry.slug === slug)!;
-      const result = head(CategoryRoute, { category: slug });
+      const result = categoryHead(slug);
       const meta = description(result);
       if (slug === 'upper-body' || slug === 'standing') {
         expect(data(result, 'CollectionPage').description, slug).toBe(meta);

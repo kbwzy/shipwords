@@ -1,7 +1,7 @@
 import { pageHead } from '@shipwords/core/seo';
-import { createFileRoute, Link, notFound } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import site from '../../../site.config';
+import site from '../../site.config';
 import { Icon } from '~/site/icons';
 import { PoseFigure, POSE_AUTO_GRID_SIZES, upperBodyDetailAlt } from '~/site/pose-figure';
 import { POSE_CATEGORIES, POSE_CATEGORY_BY_SLUG, posesInCategory } from '~/site/pose-library';
@@ -9,7 +9,7 @@ import { maleLibraryPoses } from '~/site/male-pose-references';
 import { UPPER_BODY_ORIGINALS } from '~/site/upper-body-originals';
 import { ACTION_ORIGINALS } from '~/site/action-originals';
 import { ROUTE_POSES, ROUTE_CATEGORY_BY_SLUG } from '~/site/pose-route-metadata';
-import { trackPoseEvent, trackPoseGeneratorPlacement } from '../../lib/pose-analytics';
+import { trackPoseEvent, trackPoseGeneratorPlacement } from '../lib/pose-analytics';
 import { PoseGeneratorTeaser } from '~/site/pose-generator-teaser';
 import { CATEGORY_FAQS } from '~/site/category-faqs';
 
@@ -40,82 +40,75 @@ export const CATEGORY_TITLE_LABELS: Record<string, string> = {
   'upper-body': 'Upper Body Pose Reference',
 };
 
-export const Route = createFileRoute('/poses/category/$category')({
-  loader: ({ params }) => { if (!ROUTE_CATEGORY_BY_SLUG.has(params.category)) throw notFound(); },
-  head: ({ params }) => {
-    const entry = ROUTE_CATEGORY_BY_SLUG.get(params.category);
-    if (!entry) {
-      return pageHead(site, {
-        title: 'Category not found | AI Pose Gallery',
-        description: 'That pose category is not in the library. Browse all pose references for artists instead.',
-        path: `/poses/category/${params.category}`,
-        noindex: true,
-      });
-    }
-    const members = ROUTE_POSES.filter((pose) => pose.category === entry.category);
-    const maleStudies = maleLibraryPoses.filter((pose) => pose.movementCategory === entry.category);
-    const originals = entry.slug === 'upper-body' ? UPPER_BODY_ORIGINALS : [];
-    const actionOriginals = entry.slug === 'action' ? ACTION_ORIGINALS : [];
-    const totalStudies = members.length + maleStudies.length + originals.length + actionOriginals.length;
-    const descriptions: Partial<Record<string, string>> = {
-      'upper-body': 'Free upper body reference drawings for the head, shoulders, arms and hands. Browse and download pose studies with no sign-up.',
-      standing: `Browse ${totalStudies} free standing pose references for drawing. Compare foot placement and silhouettes, download studies, or start a timed standing practice.`,
-      fashion: 'Browse AI-generated fashion pose studies for illustration, outfit ideas and photo inspiration, with full-body pose references, drawing tips and free downloads.',
-      seated: 'Browse seated pose references for figure drawing and character art: sitting poses on chairs, stools and the floor, with drawing tips and free downloads.',
-    };
-    const metaDescription = descriptions[entry.slug] ?? entry.shortDescription;
-    // JSON-LD keeps the library short description except for upper-body and standing,
-    // whose structured data has always mirrored their custom meta description.
-    const jsonLdDescription = entry.slug === 'upper-body' || entry.slug === 'standing' ? metaDescription : entry.shortDescription;
+export function categoryHead(category: string) {
+  const entry = ROUTE_CATEGORY_BY_SLUG.get(category);
+  if (!entry) {
     return pageHead(site, {
-      title: `${CATEGORY_TITLE_LABELS[entry.slug] ?? `${entry.category} Pose Reference`} — ${totalStudies} Free Poses | AI Pose Gallery`,
-      description: metaDescription,
-      path: `/poses/category/${entry.slug}`,
-      image: `${site.url}${members[0]!.source}`,
-      jsonLd: [
-        {
-          '@type': 'CollectionPage',
-          name: entry.title,
-          url: `${site.url}/poses/category/${entry.slug}`,
-          description: jsonLdDescription,
-          isPartOf: { '@type': 'CollectionPage', name: 'Pose reference library', url: `${site.url}/poses` },
-          mainEntity: {
-            '@type': 'ItemList',
-            numberOfItems: members.length + maleStudies.length + originals.length + actionOriginals.length,
-            itemListElement: [
-              ...members.map((pose, index) => ({
-                '@type': 'ListItem', position: index + 1, name: pose.name, url: `${site.url}/poses/${pose.slug}`,
-              })),
-              ...maleStudies.map((pose, index) => ({
-                '@type': 'ListItem', position: members.length + index + 1, name: pose.name, url: `${site.url}/male-pose-reference#${pose.id.slice(5)}`,
-              })),
-              ...originals.map((pose, index) => ({
-                '@type': 'ListItem', position: members.length + maleStudies.length + index + 1, name: pose.name, url: `${site.url}/poses/category/upper-body#${pose.id}`,
-              })),
-              ...actionOriginals.map((pose, index) => ({
-                '@type': 'ListItem', position: members.length + maleStudies.length + originals.length + index + 1, name: pose.name, url: `${site.url}/poses/category/action#${pose.id}`,
-              })),
-            ],
-          },
-        },
-        {
-          '@type': 'BreadcrumbList',
+      title: 'Category not found | AI Pose Gallery',
+      description: 'That pose category is not in the library. Browse all pose references for artists instead.',
+      path: `/poses/category/${category}`,
+      noindex: true,
+    });
+  }
+  const members = ROUTE_POSES.filter((pose) => pose.category === entry.category);
+  const maleStudies = maleLibraryPoses.filter((pose) => pose.movementCategory === entry.category);
+  const originals = entry.slug === 'upper-body' ? UPPER_BODY_ORIGINALS : [];
+  const actionOriginals = entry.slug === 'action' ? ACTION_ORIGINALS : [];
+  const totalStudies = members.length + maleStudies.length + originals.length + actionOriginals.length;
+  const descriptions: Partial<Record<string, string>> = {
+    'upper-body': 'Free upper body reference drawings for the head, shoulders, arms and hands. Browse and download pose studies with no sign-up.',
+    standing: `Browse ${totalStudies} free standing pose references for drawing. Compare foot placement and silhouettes, download studies, or start a timed standing practice.`,
+    fashion: 'Browse AI-generated fashion pose studies for illustration, outfit ideas and photo inspiration, with full-body pose references, drawing tips and free downloads.',
+    seated: 'Browse seated pose references for figure drawing and character art: sitting poses on chairs, stools and the floor, with drawing tips and free downloads.',
+  };
+  const metaDescription = descriptions[entry.slug] ?? entry.shortDescription;
+  const jsonLdDescription = entry.slug === 'upper-body' || entry.slug === 'standing' ? metaDescription : entry.shortDescription;
+  return pageHead(site, {
+    title: `${CATEGORY_TITLE_LABELS[entry.slug] ?? `${entry.category} Pose Reference`} — ${totalStudies} Free Poses | AI Pose Gallery`,
+    description: metaDescription,
+    path: `/poses/category/${entry.slug}`,
+    image: `${site.url}${members[0]!.source}`,
+    jsonLd: [
+      {
+        '@type': 'CollectionPage',
+        name: entry.title,
+        url: `${site.url}/poses/category/${entry.slug}`,
+        description: jsonLdDescription,
+        isPartOf: { '@type': 'CollectionPage', name: 'Pose reference library', url: `${site.url}/poses` },
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: members.length + maleStudies.length + originals.length + actionOriginals.length,
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: site.url },
-            { '@type': 'ListItem', position: 2, name: 'Pose references', item: `${site.url}/poses` },
-            { '@type': 'ListItem', position: 3, name: entry.title, item: `${site.url}/poses/category/${entry.slug}` },
+            ...members.map((pose, index) => ({
+              '@type': 'ListItem', position: index + 1, name: pose.name, url: `${site.url}/poses/${pose.slug}`,
+            })),
+            ...maleStudies.map((pose, index) => ({
+              '@type': 'ListItem', position: members.length + index + 1, name: pose.name, url: `${site.url}/male-pose-reference#${pose.id.slice(5)}`,
+            })),
+            ...originals.map((pose, index) => ({
+              '@type': 'ListItem', position: members.length + maleStudies.length + index + 1, name: pose.name, url: `${site.url}/poses/category/upper-body#${pose.id}`,
+            })),
+            ...actionOriginals.map((pose, index) => ({
+              '@type': 'ListItem', position: members.length + maleStudies.length + originals.length + index + 1, name: pose.name, url: `${site.url}/poses/category/action#${pose.id}`,
+            })),
           ],
         },
-      ],
-    });
-  },
-  component: CategoryPage,
-});
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: site.url },
+          { '@type': 'ListItem', position: 2, name: 'Pose references', item: `${site.url}/poses` },
+          { '@type': 'ListItem', position: 3, name: entry.title, item: `${site.url}/poses/category/${entry.slug}` },
+        ],
+      },
+    ],
+  });
+}
 
-function CategoryPage() {
-  const { category } = Route.useParams();
+export function CategoryPage({ category }: { category: string }) {
   const entry = POSE_CATEGORY_BY_SLUG.get(category);
-  if (!entry) throw notFound();
+  if (!entry) return null;
   const members = posesInCategory(entry.slug);
   const maleStudies = maleLibraryPoses.filter((pose) => pose.movementCategory === entry.category);
   const originals = entry.slug === 'upper-body' ? UPPER_BODY_ORIGINALS : [];
@@ -321,7 +314,7 @@ function CategoryPage() {
             const count = posesInCategory(candidate.slug).length;
             return (
               <li key={candidate.slug}>
-                <Link to="/poses/category/$category" params={{ category: candidate.slug }}>{candidate.title}</Link>
+                <a href={`/poses/category/${candidate.slug}`}>{candidate.title}</a>
               <span>{count} {count === 1 ? 'study' : 'studies'} with detail pages · {candidate.shortDescription}</span>
               </li>
             );

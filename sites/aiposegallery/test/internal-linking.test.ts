@@ -58,7 +58,8 @@ import { Route as HomeRoute } from '../src/routes/index';
 import { Route as MaleRoute } from '../src/routes/male-pose-reference';
 import { Route as GeneratorRoute } from '../src/routes/pose-generator';
 import { Route as DetailRoute } from '../src/routes/poses/$slug';
-import { CATEGORY_TITLE_LABELS, Route as CategoryRoute } from '../src/routes/poses/category.$category';
+import { CATEGORY_TITLE_LABELS } from '../src/site/pose-category-page';
+import { Route as StandingCategoryRoute } from '../src/routes/poses/category/standing';
 import { Route as LibraryRoute } from '../src/routes/poses/index';
 import { Route as PricingRoute } from '../src/routes/pricing';
 import { MALE_POSE_REFERENCES, maleLibraryPoses } from '../src/site/male-pose-references';
@@ -363,7 +364,7 @@ describe('audited SEO metadata stays byte-identical', () => {
       ],
       [
         '/poses/category/standing',
-        CategoryRoute,
+        StandingCategoryRoute,
         { category: 'standing' },
         `${CATEGORY_TITLE_LABELS.standing} — ${standingCount} Free Poses | AI Pose Gallery`,
       ],
@@ -401,7 +402,7 @@ describe('audited SEO metadata stays byte-identical', () => {
       ['/pose-generator', GeneratorRoute, undefined, 'AI pose generator: turn a photo into a new pose'],
       [
         '/poses/category/standing',
-        CategoryRoute,
+        StandingCategoryRoute,
         { category: 'standing' },
         POSE_CATEGORIES.find((entry) => entry.slug === 'standing')!.title,
       ],

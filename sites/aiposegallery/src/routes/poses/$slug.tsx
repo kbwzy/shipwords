@@ -119,7 +119,7 @@ function PosePage() {
         <ol>
           <li><Link to="/">Home</Link></li>
           <li><Link to="/poses">Pose references</Link></li>
-          <li><Link to="/poses/category/$category" params={{ category: category.slug }}>{category.title}</Link></li>
+          <li><a href={`/poses/category/${category.slug}`}>{category.title}</a></li>
           <li aria-current="page">{pose.name}</li>
         </ol>
       </nav>
@@ -194,7 +194,7 @@ function PosePage() {
         </div>
         <div className="lib-cta-actions">
           <Link className="button button-dark" to="/pose-generator" search={{ pose: pose.id }} hash="create" onClick={() => trackPoseGeneratorPlacement('from_detail')}>Open the pose studio <Icon name="arrow" className="icon" /></Link>
-          <Link className="button button-outline" to="/poses/category/$category" params={{ category: category.slug }}>All {category.title.toLowerCase()} <Icon name="arrow" className="icon" /></Link>
+          <a className="button button-outline" href={`/poses/category/${category.slug}`}>All {category.title.toLowerCase()} <Icon name="arrow" className="icon" /></a>
         </div>
       </section>
 

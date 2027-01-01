@@ -106,14 +106,14 @@ function PoseLibraryIndex() {
           {POSE_CATEGORIES.map((entry) => {
             const members = posesInCategory(entry.slug);
             return (
-              <Link key={entry.slug} className="lib-category-card" to="/poses/category/$category" params={{ category: entry.slug }}>
+              <a key={entry.slug} className="lib-category-card" href={`/poses/category/${entry.slug}`}>
                 <span className="lib-category-image"><PoseFigure pose={members[0]!} sizes={POSE_TWO_COLUMN_SIZES} /></span>
                 <span className="lib-category-body">
                   <strong>{entry.title}</strong>
                   <small>{members.length} {members.length === 1 ? 'study' : 'studies'} with detail pages{entry.slug === 'upper-body' ? ` · ${UPPER_BODY_ORIGINALS.length} original upper-body studies` : ''}</small>
                   <span>{entry.shortDescription}</span>
                 </span>
-              </Link>
+              </a>
             );
           })}
         </div>
@@ -179,7 +179,7 @@ function PoseIndex() {
       <summary>Browse the text index by category</summary>
       {POSE_CATEGORIES.map((entry) => (
       <div key={entry.slug} className="lib-index-group">
-        <h3><Link to="/poses/category/$category" params={{ category: entry.slug }}>{entry.title}</Link></h3>
+        <h3><a href={`/poses/category/${entry.slug}`}>{entry.title}</a></h3>
         <ul>{posesInCategory(entry.slug).map((pose) => (
           <li key={pose.id}><Link to="/poses/$slug" params={{ slug: pose.slug }}>{pose.name}</Link><span>{pose.summary}</span></li>
         ))}</ul>

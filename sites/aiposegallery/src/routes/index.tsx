@@ -85,7 +85,7 @@ function GalleryPage() {
           <ul>
             {POSE_CATEGORIES.map((entry) => (
               <li key={entry.slug}>
-                <Link to="/poses/category/$category" params={{ category: entry.slug }}>{entry.category}</Link>
+                <a href={`/poses/category/${entry.slug}`}>{entry.category}</a>
               </li>
             ))}
           </ul>
